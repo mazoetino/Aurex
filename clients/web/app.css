@@ -1,0 +1,8 @@
+*{box-sizing:border-box}body{background:#091521;color:#e5eef8;font:16px/1.5 system-ui;margin:0}
+main{max-width:740px;margin:auto;padding:20px}header,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:24px}
+strong{letter-spacing:.25em}#lock{margin-left:auto}button,input,select,textarea{border-radius:12px;border:1px solid #395066;background:#13293a;color:inherit;padding:12px;font:inherit}
+input,select,textarea{width:100%;margin-bottom:12px}textarea{resize:vertical;min-height:90px}
+button,summary{cursor:pointer}form button,#speak,button[aria-pressed=true]{background:#75ecd2;color:#091521;font-weight:600}
+form,details,article{padding:18px;background:#0f2030;border-radius:16px;margin:14px 0}
+article{white-space:pre-wrap;overflow-wrap:anywhere}b,summary{color:#75ecd2}#status{color:#ffce94}
+h1{font-size:24px}audio{max-width:100%}#history{max-height:45vh;overflow:auto}button:disabled{opacity:.55}

@@ -1,0 +1,25 @@
+import os
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+ b=p.chromium.launch(headless=True)
+ for width in [390,1280]:
+  page=b.new_page(viewport=dict(width=width,height=800))
+  page.set_default_timeout(4000)
+  page.on('pageerror',lambda e: print(e))
+  page.goto('http://127.0.0.1:4000/')
+  page.fill('#token',os.environ['AUREX_TOKEN'])
+  page.click('#login button')
+  page.click('#jobs')
+  page.fill('#title','budget')
+  page.click('#enqueue button')
+  page.click('#list button')
+  page.wait_for_selector('article:has-text("cancelled")')
+  page.click('#chat')
+  page.fill('#message','test')
+  page.click('#send button')
+  page.wait_for_selector('#status:has-text("provider")')
+  assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+  page.click('#lock')
+  page.wait_for_selector('#login')
+  print('passed',width)
+ b.close()
