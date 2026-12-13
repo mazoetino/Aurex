@@ -7,7 +7,8 @@ export AUREX_BACKUP_KEY_FILE="$dir/key" GNUPGHOME="$dir"
 openssl rand -hex 32 > "$dir/key"
 snapshot(){
   for table in users tasks audit_events conversations messages executor_controls; do
-    psql -XAt -v ON_ERROR_STOP=1 -c "select row_to_json(t) from $table t order by id"
+    echo "$table"
+    psql -XAt -v ON_ERROR_STOP=1 -c "select row_to_json(t) from $table t order by row_to_json(t)::text collate \"C\""
   done | sha256sum
 }
 before=$(snapshot)
