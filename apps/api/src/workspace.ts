@@ -1,3 +1,5 @@
+import {agentSchema} from './agents/router.js';
+import {agents} from './agents/catalog.js';
 import {createHash,timingSafeEqual} from 'node:crypto';
 import type {FastifyInstance} from 'fastify';
 import {and,eq,desc} from 'drizzle-orm';
@@ -17,9 +19,10 @@ export function registerWorkspace(app:FastifyInstance,config:{token:string;owner
  const owner=await db.select({id:users.id}).from(users).where(eq(users.id,ownerId)).limit(1);
  if(!owner.length)return res.code(503).send({error:'Owner not provisioned'});
  });
+ routes.get('/agents',async()=>({agents}));
  routes.get('/tasks',async()=>({tasks:await db.select().from(tasks).where(eq(tasks.ownerId,ownerId)).orderBy(desc(tasks.createdAt)).limit(100)}));
  routes.post('/tasks',{bodyLimit:8192},async(req,res)=>{
- const p=z.object({title:z.string().trim().min(1).max(200),description:z.string().max(4000).default('')}).strict().safeParse(req.body);
+ const p=z.object({title:z.string().trim().min(1).max(200),description:z.string().max(4000).default(''),agent:agentSchema.default('auto')}).strict().safeParse(req.body);
  if(!p.success)return res.code(400).send({error:'Invalid task'});
  const [task]=await db.insert(tasks).values({ownerId,payload:p.data}).returning();
  return res.code(201).send({task});
