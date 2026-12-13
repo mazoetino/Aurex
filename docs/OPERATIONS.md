@@ -2,7 +2,7 @@
 
 ## Deployment record · 13 December 2026
 
-Release decision stays on hold. Only test data should be used. No public production endpoint has been verified.
+Release decision stays on hold. Only test data should be used. The [hosted preview](https://aurex-assistant.onrender.com) is for acceptance testing only.
 
 | Component | Evidence and remaining gate |
 | --- | --- |
@@ -10,7 +10,7 @@ Release decision stays on hold. Only test data should be used. No public product
 | Windows | Tauri installer launches a separate local server through WebView. Confirm installation, removal, microphone permissions and session lock on Windows before release. |
 | Android | Kotlin debug APK supports single messages and task list/create. Its build checks the APK signature. Pairing on a physical device, production signing and native voice are outstanding. |
 | PostgreSQL | Two Drizzle migrations, six tables. Dedicated Neon Free PostgreSQL 16 database provisioned. Rehearse recovery in an isolated target before production. Never import shared production credentials. |
-| Render | Free web service blueprint in render.yaml. Confirm isolated free capacity, no automatic billing and correct private environment before deployment. |
+| Render | AUREX Hobby workspace, Frankfurt Free Docker service, automatic deployment off. The blueprint is a reference. Do not create a duplicate service. |
 | Cloudflare | Worker and assets in deploy/cloudflare. No verified URL, R2 bucket, automatic backup schedule or retention policy. |
 | AI | Gemini then Groq. OpenRouter is optional and restricted to explicit free routes. No live provider acceptance. Ollama overrides cloud routing when AUREX_LOCAL_MODEL is set. |
 | Speech | Server-side FFmpeg, whisper-cli and Piper require separately installed binaries and models. The preview container does not bundle them. |
@@ -22,7 +22,7 @@ On 13 December 2026 the dedicated AUREX project was created in Frankfurt with co
 
 The runtime role can read the single owner, append conversation history and audit events, and update tasks and executor controls. Permission checks denied owner modification, audit deletion and public schema creation. Runtime login and reads succeeded. Keep the migration owner out of the backend environment. Retrieve the existing owner's UUID privately from the dedicated users table. Do not provision a second owner for this deployment.
 
-Render still needs an isolated Hobby workspace. Never deploy into a workspace that shares SupplyHub's free allocation. No hosted application, production backup destination or automatic billing has been enabled by this checkpoint.
+Render reported the initial preview live at revision e12d078 in the dedicated AUREX Hobby workspace with no payment card. The backend serves the web client. Cloud AI, voice and autonomous execution remain off. In the Render service Environment panel, securely copy AUREX_TOKEN directly into the owner vault. Never use it on Android. Production backup storage and automatic billing remain disabled.
 
 ## Windows and web setup
 

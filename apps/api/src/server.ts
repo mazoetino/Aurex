@@ -1,3 +1,4 @@
+import {verifyWorkspace} from './startup.js';
 import {localReasoning} from './ai/local.js';
 import {registerAccess} from './access.js';
 import {registerClient} from './client.js';
@@ -15,7 +16,7 @@ const env=z.object({PORT:z.coerce.number().int().min(1).max(65535).default(4000)
 const app=Fastify({logger:true});
 registerClient(app);
 registerAccess(app,process.env.AUREX_TOKEN);
-app.get('/health',async()=>({status:'ok',service:'aurex-api',stage:'foundation'}));
+app.get('/health',async()=>({status:'ok',service:'aurex-api',stage:'preview'}));
 const ai=process.env.AUREX_LOCAL_MODEL ? localReasoning(process.env.AUREX_LOCAL_MODEL) : configuredAI(app,process.env);
 registerChat(app,process.env.AUREX_TOKEN,ai?{reply:message=>ai.respond([{role:'user',content:message}])}:undefined);
 if(process.env.DATABASE_URL && process.env.AUREX_TOKEN && process.env.AUREX_OWNER_ID) registerWorkspace(app,{databaseUrl:process.env.DATABASE_URL,token:process.env.AUREX_TOKEN,ownerId:process.env.AUREX_OWNER_ID});
@@ -29,5 +30,12 @@ if(process.env.AUREX_VOICE_ENABLED==='true'){
  if(!ai)throw Error('Voice requires configured reasoning');
  const v=z.object({AUREX_TOKEN:z.string().min(32),WHISPER_MODEL:z.string().min(1),PIPER_MODEL:z.string().min(1)}).parse(process.env);
  registerVoice(app,{token:v.AUREX_TOKEN,ai,voice:localSpeech(v.WHISPER_MODEL,v.PIPER_MODEL),voiceName:'local'});
+}
+if(process.env.DATABASE_URL){
+ if(!process.env.AUREX_TOKEN||!process.env.AUREX_OWNER_ID)throw Error('Owner configuration required');
+ try{
+  await verifyWorkspace(app,process.env.AUREX_TOKEN);
+  app.log.info('Workspace startup checks passed');
+ }catch(error){await app.close();throw error}
 }
 await app.listen({port:env.PORT,host:env.HOST});
