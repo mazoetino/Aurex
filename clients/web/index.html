@@ -3,17 +3,18 @@
 <title>AUREX</title><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/app.css"><link rel="icon" href="/icon.svg"></head>
 <body><main>
 <header><img src="/icon.svg" width="44" alt=""><strong>AUREX</strong><button id="lock">Lock</button></header>
-<form id="login"><h1>Open your workspace</h1><p>Use your owner token for this session.</p>
+<form id="login"><h1>Welcome to AUREX</h1><p>Unlock your private workspace.</p>
 <input id="token" type="password" required minlength="32" autocomplete="off" aria-label="Owner token"><button>Unlock</button></form>
 <p role="status" id="status"></p>
 <section hidden id="desk">
 <nav><button id="chat">Conversations</button><button id="jobs">Tasks</button></nav>
-<details id="devices"><summary>Android access</summary>
+<details id="devices"><summary>Connected devices</summary>
 <p>Pair only with your own AUREX server. This one-hour token permits chat and listing or creating tasks. Keep it private.</p>
 <button id="issue">Create companion token</button> <button id="revoke">Revoke all companion tokens</button>
 <input id="companion" hidden readonly type="password" autocomplete="off" aria-label="Companion token">
 <button id="reveal" hidden>Show token</button></details>
 <section id="talk">
+<div class="aurex-orb" aria-hidden="true"></div>
 <select id="thread" aria-label="Conversation"><option value="">New conversation</option></select>
 <div id="history" aria-live="polite"></div>
 <form id="send"><textarea id="message" placeholder="Ask AUREX…" required maxlength="4000" aria-label="Message"></textarea><button>Send</button></form>
@@ -22,7 +23,7 @@
 <input id="clip" type="file" accept="audio/webm,audio/wav,audio/mpeg,audio/mp4" capture>
 <button id="speak">Process audio</button><p id="spoken"></p><audio controls id="player"></audio></details>
 </section>
-<section hidden id="work"><h1>Specialist tasks</h1><p>Tasks produce written plans. Execution requires an enabled worker.</p>
+<section hidden id="work"><h1>Your tasks</h1><p>Tasks produce written plans. Execution requires an enabled worker.</p>
 <form id="enqueue"><input id="title" placeholder="Task title" required maxlength="200" aria-label="Task title"><select id="agent" aria-label="Specialist"><option value="auto">Automatic routing</option></select>
 <textarea id="description" maxlength="4000" placeholder="Context and instructions" aria-label="Instructions"></textarea><button>Queue task</button></form>
 <nav><button id="refresh">Refresh</button><button id="pause">Pause worker</button><button id="resume">Resume</button></nav>
