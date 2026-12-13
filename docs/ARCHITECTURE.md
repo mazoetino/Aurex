@@ -1,0 +1,2 @@
+# Architecture
+Cloud Fastify API and PostgreSQL with Drizzle; provider adapters for AI and voice; task orchestration and scoped memory. Tauri Windows client and restricted lightweight local bridge; Kotlin Android companion. Specialist agents: personal, business, research, developer, operator, finance and security. Phases: foundation, authenticated chat, voice, agents, Windows bridge, Android, business integrations. Test each phase before enabling writes or autonomy. No local LLM required.
