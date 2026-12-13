@@ -19,3 +19,22 @@ test('authentication precedes JSON parsing and the owner quota resets',async t=>
  now=60000;
  assert.equal((await request()).statusCode,200);
 });
+test('companion token is scoped, expires, and can be revoked',async t=>{
+ const app=Fastify(),token='b'.repeat(32);
+ t.after(()=>app.close());
+ let now=0;
+ registerAccess(app,token,()=>now);
+ app.get('/api/v1/tasks',async()=>({ok:true}));
+ const url='/api/v1/devices',headers={authorization:'Bearer '+token};
+ const issue=async()=>({authorization:'Bearer '+(await app.inject({url,method:'POST',headers})).json().token});
+ const companion=await issue();
+ const list=()=>app.inject({url:'/api/v1/tasks',headers:companion});
+ assert.equal((await list()).statusCode,200);
+ assert.equal((await app.inject({url,headers:companion})).statusCode,401);
+ assert.equal((await app.inject({url,method:'POST',headers:companion})).statusCode,401);
+ await app.inject({url,method:'DELETE',headers});
+ assert.equal((await list()).statusCode,401);
+ const expired=await issue();
+ now+=3600001;
+ assert.equal((await app.inject({url:'/api/v1/tasks',headers:expired})).statusCode,401);
+});

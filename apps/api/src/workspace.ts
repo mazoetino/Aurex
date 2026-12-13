@@ -1,3 +1,4 @@
+import {hasDeviceAccess} from './access.js';
 import {agentSchema} from './agents/router.js';
 import {agents} from './agents/catalog.js';
 import {createHash,timingSafeEqual} from 'node:crypto';
@@ -15,7 +16,7 @@ export function registerWorkspace(app:FastifyInstance,config:{token:string;owner
  app.addHook('onClose',async()=>{await close();});
  app.register(async routes=>{
  routes.addHook('preHandler',async(req,res)=>{
- if(!timingSafeEqual(digest(req.headers.authorization??''),digest('Bearer '+config.token)))return res.code(401).send({error:'Unauthorized'});
+ if(!hasDeviceAccess(req)&&!timingSafeEqual(digest(req.headers.authorization??''),digest('Bearer '+config.token)))return res.code(401).send({error:'Unauthorized'});
  const owner=await db.select({id:users.id}).from(users).where(eq(users.id,ownerId)).limit(1);
  if(!owner.length)return res.code(503).send({error:'Owner not provisioned'});
  });

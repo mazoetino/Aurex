@@ -1,3 +1,4 @@
+import {hasDeviceAccess} from './access.js';
 import {createHash,timingSafeEqual} from 'node:crypto';
 import type {FastifyInstance} from 'fastify';
 import {z} from 'zod';
@@ -17,7 +18,7 @@ export function registerChat(app:FastifyInstance,token:string|undefined,provider
  if(token && token.length<32) throw new Error('AUREX_TOKEN must contain at least 32 characters');
  let active=false;
  app.post('/api/v1/chat',{bodyLimit:16384},async(req,res)=>{
-  if(!token || !timingSafeEqual(digest(req.headers.authorization??''),digest('Bearer '+token))) return res.code(401).send({error:'Unauthorized'});
+  if(!token || !hasDeviceAccess(req)&& !timingSafeEqual(digest(req.headers.authorization??''),digest('Bearer '+token))) return res.code(401).send({error:'Unauthorized'});
   const parsed=z.object({message:z.string().trim().min(1).max(4000)}).strict().safeParse(req.body);
   if(!parsed.success) return res.code(400).send({error:'Invalid message'});
   if(!provider) return res.code(503).send({error:'Provider not configured'});

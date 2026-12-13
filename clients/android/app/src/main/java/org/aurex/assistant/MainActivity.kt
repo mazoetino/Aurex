@@ -26,9 +26,9 @@ class MainActivity : Activity() {
         }
         box.addView(TextView(this).apply { text="A U R E X"; textSize=28f })
         val host=field("Trusted AUREX HTTPS origin")
-        val token=field("Owner token").apply {
+        val token=field("One-hour companion token").apply {
             inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            importantForAutofill=IMPORTANT_FOR_AUTOFILL_NO
+            importantForAutofill=android.view.View.IMPORTANT_FOR_AUTOFILL_NO
         }
         val message=field("Message or task title")
         val result=TextView(this).apply { textSize=17f }
