@@ -6,7 +6,7 @@ trap 'rm -rf "$dir"' EXIT
 export AUREX_BACKUP_KEY_FILE="$dir/key" GNUPGHOME="$dir"
 openssl rand -hex 32 > "$dir/key"
 snapshot(){
-  for table in users tasks audit_events conversations messages; do
+  for table in users tasks audit_events conversations messages executor_controls; do
     psql -XAt -v ON_ERROR_STOP=1 -c "select row_to_json(t) from $table t order by id"
   done | sha256sum
 }
@@ -17,4 +17,4 @@ createdb "$PGDATABASE"
 bash tools/ops/restore.sh "$dir/test.gpg"
 [[ "$before" == "$(snapshot)" ]]
 if bash tools/ops/restore.sh "$dir/test.gpg"; then exit 1; fi
-echo 'Database drill verified five tables and rejected nonempty restore'
+echo 'Database drill verified six tables and rejected nonempty restore'

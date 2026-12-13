@@ -5,14 +5,22 @@ import type {FastifyInstance} from 'fastify';
 import {and,eq,asc,gte,count,sql} from 'drizzle-orm';
 import {z} from 'zod';
 import {connectDatabase} from '../db/client.js';
-import {tasks,auditEvents} from '../db/schema.js';
+import {tasks,auditEvents,executorControls} from '../db/schema.js';
 import type {AIProvider} from '../ai/provider.js';
 const payloadSchema=z.object({title:z.string().min(1).max(200),description:z.string().max(4000).default(''),agent:agentSchema.default('auto')});
 export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;ownerId:string;provider:AIProvider;token:string;dailyLimit:number}){
  const ownerId=z.string().uuid().parse(config.ownerId);
  const {db,close}=connectDatabase(config.databaseUrl);
  let stopped=false;
- let paused=false;
+ let idleDelay=1000;
+ async function control(paused:boolean){
+  await db.transaction(async tx=>{
+   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${ownerId}))`);
+   await tx.insert(executorControls).values({ownerId,paused})
+    .onConflictDoUpdate({target:executorControls.ownerId,set:{paused}});
+   await tx.insert(auditEvents).values({ownerId,action:paused?'executor.paused':'executor.resumed'});
+  });
+ }
  let requested=false;
  app.addHook('onResponse',async (req,res)=>{
   if(res.statusCode>=400)return;
@@ -27,23 +35,33 @@ export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;
  const digest=(s:string)=>createHash('sha256').update(s).digest();
  app.post('/api/v1/executor/pause',async(req,res)=>{
  if(!timingSafeEqual(digest(req.headers.authorization??''),digest('Bearer '+config.token)))return res.code(401).send({error:'Unauthorized'});
- paused=true;return {paused,active:!!active};
+ await control(true);return {paused:true,active:!!active};
  });
  app.post('/api/v1/executor/resume',async(req,res)=>{
  if(!timingSafeEqual(digest(req.headers.authorization??''),digest('Bearer '+config.token)))return res.code(401).send({error:'Unauthorized'});
- paused=false;return {paused};
+ await control(false);return {paused:false};
  });
  async function tick(){
- if(paused)return;
  const job=await db.transaction(async tx=>{
  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${ownerId}))`);
- if(paused)return;
+ const [state]=await tx.select().from(executorControls).where(eq(executorControls.ownerId,ownerId));
+ // Unknown outcomes must never trigger an automatic repeat of a provider call.
+ const expired=await tx.update(tasks).set({
+  status:'failed',
+  payload:sql`jsonb_build_object('input',${tasks.payload},'error','Worker interrupted. Review before resubmitting.')`
+ }).where(and(eq(tasks.ownerId,ownerId),eq(tasks.status,'running'),
+  sql`coalesce(${tasks.claimedAt},${tasks.createdAt}) < now() - interval '10 minutes'`))
+ .returning({id:tasks.id});
+ if(expired.length)await tx.insert(auditEvents).values(expired.map(row=>({
+  ownerId,action:'task.interrupted',details:{taskId:row.id}
+ })));
+ if(state?.paused)return;
  const day=new Date();day.setUTCHours(0,0,0,0);
  const [usage]=await tx.select({total:count()}).from(auditEvents).where(and(eq(auditEvents.ownerId,ownerId),eq(auditEvents.action,'task.claimed'),gte(auditEvents.createdAt,day)));
  if((usage?.total??0)>=config.dailyLimit)return;
  const [candidate]=await tx.select().from(tasks).where(and(eq(tasks.ownerId,ownerId),eq(tasks.status,'pending'))).orderBy(asc(tasks.createdAt),asc(tasks.id)).limit(1).for('update',{skipLocked:true});
  if(!candidate)return;
- const [claimed]=await tx.update(tasks).set({status:'running'}).where(and(eq(tasks.id,candidate.id),eq(tasks.ownerId,ownerId),eq(tasks.status,'pending'))).returning();
+ const [claimed]=await tx.update(tasks).set({status:'running',claimedAt:sql`now()`}).where(and(eq(tasks.id,candidate.id),eq(tasks.ownerId,ownerId),eq(tasks.status,'pending'))).returning();
  if(claimed)await tx.insert(auditEvents).values({ownerId,action:'task.claimed',details:{taskId:claimed.id}});
  return claimed;
  });
@@ -70,7 +88,7 @@ export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;
  timer=setTimeout(()=>{
  timer=undefined;
  requested=false;
- active=tick().catch(()=>{app.log.error('Task executor iteration failed');}).finally(()=>{active=undefined;schedule(requested?1000:30000);});
+ active=tick().catch(()=>{app.log.error('Task executor iteration failed');}).finally(()=>{active=undefined;idleDelay=requested?1000:Math.min(900000,idleDelay*2);schedule(idleDelay);});
  },delay);
  }
  app.addHook('onReady',async()=>{schedule(0);});

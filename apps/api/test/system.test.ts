@@ -59,3 +59,38 @@ test('Postgres stores history, isolates owners, runs a specialist and enforces d
  assert.deepEqual(tasks.map((x:any)=>x.status).sort(),['pending','succeeded']);
  assert.equal(tasks.find((x:any)=>x.status==='succeeded').payload.result,'analysis');
 });
+
+test('pause survives restart and expired claims are audited without retry',{skip:!databaseUrl,timeout:15000},async t=>{
+ const pool=new pg.Pool({connectionString:databaseUrl});
+ const ownerId=randomUUID();
+ let calls=0;
+ const start=async()=>{
+  const app=Fastify();
+  registerExecutor(app,{databaseUrl:databaseUrl!,ownerId,token,dailyLimit:5,provider:{
+   async respond(){calls++;return 'done'}
+  }});
+  await app.ready();
+  return app;
+ };
+ await pool.query("insert into users(id,name) values ($1,'test')",[ownerId]);
+ let app=await start();
+ t.after(async()=>{await app.close();await pool.end()});
+ const command=(op:string)=>app.inject({url:'/api/v1/executor/'+op,method:'POST',headers});
+ assert.equal((await command('pause')).statusCode,200);
+ await app.close();
+ await pool.query(`insert into tasks("ownerId",status,payload,"claimedAt") values
+  ($1,'running','{"title":"interrupted"}',now()-interval '1 hour'),
+  ($1,'pending','{"title":"waiting"}',null),
+  ($1,'running','{"title":"busy"}',now())`,[ownerId]);
+ app=await start();
+ const statuses=async()=> (await pool.query('select status from tasks where "ownerId"=$1 order by status',[ownerId])).rows.map(x=>x.status);
+ for(let i=0;i<40&&!(await statuses()).includes('failed');i++)await sleep(100);
+ assert.deepEqual(await statuses(),['failed','pending','running']);
+ assert.equal(calls,0);
+ assert.equal((await command('resume')).statusCode,200);
+ for(let i=0;i<40&&!(await statuses()).includes('succeeded');i++)await sleep(100);
+ assert.deepEqual(await statuses(),['failed','running','succeeded']);
+ assert.equal(calls,1);
+ const audit=await pool.query(`select count(*) from audit_events where "ownerId"=$1 and action='task.interrupted'`,[ownerId]);
+ assert.equal(audit.rows[0].count,'1');
+});
