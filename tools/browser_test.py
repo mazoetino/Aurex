@@ -52,7 +52,8 @@ with sync_playwright() as p:
   page.evaluate("listener.onresult({results:[[{transcript:'Calculate six times seven.'}]]})")
   assert page.input_value('#message')=='/calc 6 * 7'
   page.click('#send button')
-  page.wait_for_function("spokenTexts.at(-1).includes('42')")
+  page.wait_for_selector('#history article:has-text("42")')
+  assert page.evaluate("spokenTexts.at(-1).includes('42')")
   page.evaluate("window.SpeechRecognition=class {start(){window.unsafe=true}}")
   page.click('#listen')
   page.wait_for_selector('#hearing:has-text("unavailable")')
