@@ -1,0 +1,32 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {calculate} from '../src/commands.js';
+test('commands only accept bounded arithmetic and never evaluate expressions',()=>{
+ assert.equal(calculate('/calc 45 * 12'),'540');
+ assert.equal(calculate('/calc 0.1+0.2'),'0.3');
+ assert.match(calculate('/calc 3 / 0')!,/zero/);
+ assert.match(calculate('/calc 2 + process.exit()')!,/two numbers/);
+ assert.equal(calculate('/margin 80 100'),'Gross profit per unit 20.00 · Gross margin 20.00%');
+ assert.match(calculate('/margin 80 0')!,/positive/);
+});
+import Fastify from 'fastify';
+import {registerAccess} from '../src/access.js';
+import {registerSyntheticProbe} from '../src/ai/probe.js';
+import {registerChat} from '../src/chat.js';
+import {randomUUID} from 'node:crypto';
+test('cloud diagnostic only accepts a fixed synthetic fixture and never receives chat content',async t=>{
+ const app=Fastify(),token=randomUUID(),headers={authorization:'Bearer '+token};
+ t.after(()=>app.close());
+ const sent:string[]=[];
+ registerAccess(app,token);
+ registerChat(app,token,undefined);
+ registerSyntheticProbe(app,{}, {async respond(messages){sent.push(messages[0].content);return '42'}});
+ const url='/api/v1/diagnostics/reasoning',method='POST';
+ assert.equal((await app.inject({method,url})).statusCode,401);
+ assert.equal((await app.inject({method,url,headers,payload:{message:'private'}})).statusCode,400);
+ assert.equal((await app.inject({method,url:url+'?input=private',headers})).statusCode,400);
+ assert.equal((await app.inject({method,url:'/api/v1/chat',headers,payload:{message:'private'}})).statusCode,503);
+ assert.equal(sent.length,0);
+ assert.deepEqual((await app.inject({method,url,headers})).json(),{passed:true});
+ assert.deepEqual(sent,['Synthetic service check. Reply with only the digits for 17 plus 25.']);
+});

@@ -1,5 +1,5 @@
 const el=id=>document.getElementById(id);
-let token='',busy=false;
+let token='',busy=false,commandsOnly=true;
 el('lock').onclick=()=>{el('login').reset();location.replace('/')};
 async function api(path,body,method){
  const res=await fetch('/api/v1/'+path,{
@@ -43,6 +43,13 @@ bind('login',async()=>{
  el('token').value='';
  const {conversations}=await api('conversations');
  const {agents}=await api('agents');
+ const capabilities=await api('capabilities');
+ commandsOnly=capabilities.reasoning==='commands';
+ el('mode').textContent=[commandsOnly?'Built-in commands · AI chat off':'Local AI enabled',capabilities.executor?'Worker configured':'Queue only','Cloud chat off'].join('   /   ');
+ el('message').placeholder=commandsOnly?'Try /help or /calc 45 * 12':'Ask AUREX…';
+ el('speak').hidden=!capabilities.voice;
+ el('voiceStatus').textContent=capabilities.voice?'':'Voice processing is off. You can test recording locally.';
+ el('pause').hidden=el('resume').hidden=!capabilities.executor;
  for(const c of conversations)el('thread').add(new Option(c.title,c.id));
  for(const name of Object.keys(agents))el('agent').add(new Option(name,name));
  el('desk').hidden=false;
@@ -52,9 +59,25 @@ bind('login',async()=>{
 async function historyView(){
  const id=el('thread').value;
  el('history').replaceChildren();
+ el('read').hidden=el('quiet').hidden=true;
+ window.speechSynthesis?.cancel();
  if(!id)return;
  const {messages}=await api('conversations/'+id+'/messages');
  for(const m of messages)card('history',m.role,m.content);
+ const last=messages.at(-1);
+ const synth=window.speechSynthesis;
+ if(last&&synth&&['result','assistant'].includes(last.role)){
+  el('read').hidden=el('quiet').hidden=false;
+  el('read').onclick=()=>{
+   const voice=synth.getVoices().find(v=>v.localService&&v.lang.startsWith('en'));
+   if(!voice){el('status').textContent='No local English voice available on this device.';return}
+   const utterance=new SpeechSynthesisUtterance(last.content.slice(0,2000));
+   utterance.voice=voice;
+   synth.cancel();
+   synth.speak(utterance);
+  };
+  el('quiet').onclick=()=>synth.cancel();
+ }
  el('history').scrollTop=el('history').scrollHeight;
 }
 bind('thread',historyView,'change');
@@ -62,6 +85,7 @@ bind('chat',()=>panel(false));
 bind('send',async()=>{
  const message=el('message').value.trim();
  if(!message)return 'Enter a message.';
+ if(commandsOnly&&!message.startsWith('/'))return 'No local AI provider configured. Use /help for available commands.';
  if(!el('thread').value){
   const {conversation:c}=await api('conversations',{title:message.slice(0,80)});
   el('thread').add(new Option(c.title,c.id,false,true));
@@ -174,3 +198,11 @@ bind('revoke',async()=>{
  forgetCompanion();
  return 'All companion tokens revoked.';
 });
+
+for(const button of el('quick').querySelectorAll('button')){
+ button.onclick=()=>{
+  el('message').value=button.dataset.command;
+  el('message').focus();
+ };
+}
+window.addEventListener('pagehide',()=>window.speechSynthesis?.cancel());

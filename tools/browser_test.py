@@ -26,6 +26,10 @@ with sync_playwright() as p:
   page.fill('#message','test')
   page.click('#send button')
   page.wait_for_selector('#status:has-text("provider")')
+  for command,expected in [('/calc 45 * 12','540'),('/note sample reminder','Note saved'),('/notes','• sample reminder'),('/tasks','cancelled')]:
+   page.fill('#message',command)
+   page.click('#send button')
+   page.wait_for_selector('#history article:has-text("'+expected+'")')
   assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
   page.click('#talk summary')
   page.click('#record')

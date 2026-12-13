@@ -47,8 +47,11 @@ test('Postgres stores history, isolates owners, runs a specialist and enforces d
  assert.equal((await request('conversations/'+foreign+'/messages')).statusCode,404);
  const {conversation}= (await request('conversations',{title:'First'})).json();
  const path='conversations/'+conversation.id;
+ assert.match((await request(path+'/chat',{message:'/note private reminder'})).json().reply,/saved/);
+ assert.match((await request(path+'/chat',{message:'/notes'})).json().reply,/private reminder/);
+ assert.equal((await request('conversations/'+foreign+'/chat',{message:'/notes'})).statusCode,404);
  for(const n of [1,3])assert.equal((await request(path+'/chat',{message:'hello'})).json().reply,'turn '+n);
- assert.equal((await request(path+'/messages')).json().messages.length,4);
+ assert.equal((await request(path+'/messages')).json().messages.length,8);
  for(const title of ['budget','invoice'])assert.equal((await request('tasks',{title})).statusCode,201);
  for(let i=0;i<50;i++){
   if((await request('tasks')).json().tasks.some((x:any)=>x.status==='succeeded'))break;

@@ -1,3 +1,4 @@
+import {calculate} from './commands.js';
 import {hasDeviceAccess} from './access.js';
 import {createHash,timingSafeEqual} from 'node:crypto';
 import type {FastifyInstance} from 'fastify';
