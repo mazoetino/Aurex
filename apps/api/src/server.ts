@@ -1,3 +1,4 @@
+import {localReasoning} from './ai/local.js';
 import {registerAccess} from './access.js';
 import {registerClient} from './client.js';
 import {registerVoice} from './voice/routes.js';
@@ -15,7 +16,7 @@ const app=Fastify({logger:true});
 registerClient(app);
 registerAccess(app,process.env.AUREX_TOKEN);
 app.get('/health',async()=>({status:'ok',service:'aurex-api',stage:'foundation'}));
-const ai=configuredAI(app,process.env);
+const ai=process.env.AUREX_LOCAL_MODEL ? localReasoning(process.env.AUREX_LOCAL_MODEL) : configuredAI(app,process.env);
 registerChat(app,process.env.AUREX_TOKEN,ai?{reply:message=>ai.respond([{role:'user',content:message}])}:undefined);
 if(process.env.DATABASE_URL && process.env.AUREX_TOKEN && process.env.AUREX_OWNER_ID) registerWorkspace(app,{databaseUrl:process.env.DATABASE_URL,token:process.env.AUREX_TOKEN,ownerId:process.env.AUREX_OWNER_ID});
 if(process.env.DATABASE_URL && process.env.AUREX_TOKEN && process.env.AUREX_OWNER_ID) registerMemory(app,{databaseUrl:process.env.DATABASE_URL,token:process.env.AUREX_TOKEN,ownerId:process.env.AUREX_OWNER_ID,provider:ai});
