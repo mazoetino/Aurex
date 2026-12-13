@@ -12,9 +12,17 @@ Release decision stays on hold. Only test data should be used. The [hosted previ
 | PostgreSQL | Two Drizzle migrations, six tables. Dedicated Neon Free PostgreSQL 16 database provisioned. Rehearse recovery in an isolated target before production. Never import shared production credentials. |
 | Render | AUREX Hobby workspace, Frankfurt Free Docker service, automatic deployment off. The blueprint is a reference. Do not create a duplicate service. |
 | Cloudflare | Worker and assets in deploy/cloudflare. No verified URL, R2 bucket, automatic backup schedule or retention policy. |
-| AI | Gemini then Groq. OpenRouter is optional and restricted to explicit free routes. No live provider acceptance. Ollama overrides cloud routing when AUREX_LOCAL_MODEL is set. |
+| AI | Real prompts are kept out of external model adapters. Only fixed synthetic diagnostics may reach Gemini or Groq. No live cloud provider acceptance. Use the Windows private terminal for local-only data. |
 | Speech | Server-side FFmpeg, whisper-cli and Piper require separately installed binaries and models. The preview container does not bundle them. |
 | Integrations | SupplyHub has an isolated read-only health contract. No business records, social publishing or unrestricted computer control are enabled. |
+
+## Private model and routing update
+
+Use [AUREX Private for Windows](https://github.com/mazoetino/Aurex/actions/runs/49158290315/artifacts/16694128440) for sensitive prompts. Verify the archive SHA-256 e60f45b6755050dd93ee668b82e388a350e1a5946255bb1f341186faefb7e0b0 and follow the [private launcher instructions](../tools/private/README.md). This is a terminal application. The Tauri preview and Android app are separate clients. The hosted web app uses remote storage and must not be treated as device-only.
+
+At 28f849f, [CI](https://github.com/mazoetino/Aurex/actions/runs/49158290272) passed 29 primary tests and two Concord fixture tests, the encrypted restore drill and the browser flows at 390 and 1280 pixels. [Private inference](https://github.com/mazoetino/Aurex/actions/runs/49158290315) passed on Linux with Qwen 2.5 0.5B, a fixed arithmetic prompt, encrypted note round trip and a developer plus security review. These checks verify execution. They do not benchmark speed or accuracy on a Windows PC. Physical device acceptance and production signatures remain outstanding.
+
+Use the [separate Concord adapter](../tools/concord/README.md) only for an organization that approves read-only OAuth access. No live connection or record retrieval is claimed. User prompts, notes and task payloads never go into this connector. Hosted specialist assignments describe a plan. Model-based reviews require local inference.
 
 ## Hosted database checkpoint
 
@@ -22,7 +30,7 @@ On 13 December 2026 the dedicated AUREX project was created in Frankfurt with co
 
 The runtime role can read the single owner, append conversation history and audit events, and update tasks and executor controls. Permission checks denied owner modification, audit deletion and public schema creation. Runtime login and reads succeeded. Keep the migration owner out of the backend environment. Retrieve the existing owner's UUID privately from the dedicated users table. Do not provision a second owner for this deployment.
 
-Render reported the initial preview live at revision e12d078 in the dedicated AUREX Hobby workspace with no payment card. The backend serves the web client. Cloud AI, voice and autonomous execution remain off. In the Render service Environment panel, securely copy AUREX_TOKEN directly into the owner vault. Never use it on Android. Production backup storage and automatic billing remain disabled.
+Render reported the initial preview live at revision e12d078 in the dedicated AUREX Hobby workspace with no payment card. The backend serves the web client. Cloud AI and server speech stay off. The calculation worker is enabled for /calc and /margin only. In the Render service Environment panel, securely copy AUREX_TOKEN directly into the owner vault. Never use it on Android. Production backup storage and automatic billing remain disabled.
 
 ## Windows and web setup
 
