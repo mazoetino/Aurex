@@ -9,12 +9,20 @@ Release decision stays on hold. Only test data should be used. No public product
 | GitHub | mazoetino/Aurex is public. Actions builds on push. [Native packages](https://github.com/mazoetino/Aurex/actions/runs/49137229058) built from c21e49e. No production signing or trusted updater. |
 | Windows | Tauri installer launches a separate local server through WebView. Confirm installation, removal, microphone permissions and session lock on Windows before release. |
 | Android | Kotlin debug APK supports single messages and task list/create. Its build checks the APK signature. Pairing on a physical device, production signing and native voice are outstanding. |
-| PostgreSQL | Two Drizzle migrations, six tables. Dedicated Neon database still needs provisioning and a restore rehearsal. Never import shared production credentials. |
+| PostgreSQL | Two Drizzle migrations, six tables. Dedicated Neon Free PostgreSQL 16 database provisioned. Rehearse recovery in an isolated target before production. Never import shared production credentials. |
 | Render | Free web service blueprint in render.yaml. Confirm isolated free capacity, no automatic billing and correct private environment before deployment. |
 | Cloudflare | Worker and assets in deploy/cloudflare. No verified URL, R2 bucket, automatic backup schedule or retention policy. |
 | AI | Gemini then Groq. OpenRouter is optional and restricted to explicit free routes. No live provider acceptance. Ollama overrides cloud routing when AUREX_LOCAL_MODEL is set. |
 | Speech | Server-side FFmpeg, whisper-cli and Piper require separately installed binaries and models. The preview container does not bundle them. |
 | Integrations | SupplyHub has an isolated read-only health contract. No business records, social publishing or unrestricted computer control are enabled. |
+
+## Hosted database checkpoint
+
+On 13 December 2026 the dedicated AUREX project was created in Frankfurt with compute set to 0.25 CU. The empty database received both migrations from the Drizzle migration reader in a single transaction. The migration journal contains two entries. Six application tables and five validated foreign keys were verified.
+
+The runtime role can read the single owner, append conversation history and audit events, and update tasks and executor controls. Permission checks denied owner modification, audit deletion and public schema creation. Runtime login and reads succeeded. Keep the migration owner out of the backend environment. Retrieve the existing owner's UUID privately from the dedicated users table. Do not provision a second owner for this deployment.
+
+Render still needs an isolated Hobby workspace. Never deploy into a workspace that shares SupplyHub's free allocation. No hosted application, production backup destination or automatic billing has been enabled by this checkpoint.
 
 ## Windows and web setup
 
