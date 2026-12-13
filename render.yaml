@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: aurex-assistant
+    runtime: docker
+    plan: free
+    autoDeployTrigger: "off"
+    healthCheckPath: /health
+    envVars:
+      - key: AUREX_TOKEN
+        generateValue: true
+      - key: AUREX_OWNER_ID
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: AUREX_FREE_AI_ENABLED
+        value: "false"
+      - key: AUREX_EXECUTOR_ENABLED
+        value: "false"
+      - key: AUREX_VOICE_ENABLED
+        value: "false"

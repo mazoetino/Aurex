@@ -23,6 +23,15 @@ jobs:
       - run: npm run build
       - run: DATABASE_URL="$AUREX_TEST_DATABASE_URL" npm run db:migrate -w @aurex/api
       - run: npm test
+      - name: Verify encrypted restore into a fresh database
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: test
+        run: |
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          bash tools/ops/drill.sh
       - name: Build and exercise the packaged service
         env:
           DATABASE_URL: ${{ env.AUREX_TEST_DATABASE_URL }}
