@@ -1,0 +1,12 @@
+{
+  "name": "aurex",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @aurex/api",
+    "build": "npm run build -w @aurex/api"
+  }
+}
