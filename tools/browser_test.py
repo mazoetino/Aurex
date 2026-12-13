@@ -54,7 +54,7 @@ with sync_playwright() as p:
   page.click('#send button')
   page.wait_for_selector('#history article:has-text("42")')
   assert page.evaluate("spokenTexts.at(-1).includes('42')")
-  page.evaluate("window.SpeechRecognition=class {start(){window.unsafe=true}}")
+  page.evaluate("()=>{window.SpeechRecognition=class {start(){window.unsafe=true}}}")
   page.click('#listen')
   page.wait_for_selector('#hearing:has-text("unavailable")')
   assert not page.evaluate('window.unsafe')
