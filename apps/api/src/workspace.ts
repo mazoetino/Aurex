@@ -1,0 +1,39 @@
+import {createHash,timingSafeEqual} from 'node:crypto';
+import type {FastifyInstance} from 'fastify';
+import {and,eq,desc} from 'drizzle-orm';
+import {z} from 'zod';
+import {connectDatabase} from './db/client.js';
+import {tasks,users} from './db/schema.js';
+import {transition,type TaskState} from './tasks/state.js';
+const digest=(s:string)=>createHash('sha256').update(s).digest();
+export function registerWorkspace(app:FastifyInstance,config:{token:string;ownerId:string;databaseUrl:string}){
+ if(config.token.length<32)throw new Error('Token too short');
+ const ownerId=z.string().uuid().parse(config.ownerId);
+ const {db,close}=connectDatabase(config.databaseUrl);
+ app.addHook('onClose',async()=>{await close();});
+ app.register(async routes=>{
+ routes.addHook('preHandler',async(req,res)=>{
+ if(!timingSafeEqual(digest(req.headers.authorization??''),digest('Bearer '+config.token)))return res.code(401).send({error:'Unauthorized'});
+ const owner=await db.select({id:users.id}).from(users).where(eq(users.id,ownerId)).limit(1);
+ if(!owner.length)return res.code(503).send({error:'Owner not provisioned'});
+ });
+ routes.get('/tasks',async()=>({tasks:await db.select().from(tasks).where(eq(tasks.ownerId,ownerId)).orderBy(desc(tasks.createdAt)).limit(100)}));
+ routes.post('/tasks',{bodyLimit:8192},async(req,res)=>{
+ const p=z.object({title:z.string().trim().min(1).max(200),description:z.string().max(4000).default('')}).strict().safeParse(req.body);
+ if(!p.success)return res.code(400).send({error:'Invalid task'});
+ const [task]=await db.insert(tasks).values({ownerId,payload:p.data}).returning();
+ return res.code(201).send({task});
+ });
+ routes.post('/tasks/:id/cancel',async(req,res)=>{
+ const p=z.object({id:z.string().uuid()}).safeParse(req.params);
+ if(!p.success)return res.code(400).send({error:'Invalid ID'});
+ const [task]=await db.select().from(tasks).where(and(eq(tasks.id,p.data.id),eq(tasks.ownerId,ownerId))).limit(1);
+ if(!task)return res.code(404).send({error:'Not found'});
+ if(task.status!=='pending')return res.code(409).send({error:'Only pending tasks can be cancelled'});
+ const status=transition(task.status as TaskState,'cancelled');
+ const [updated]=await db.update(tasks).set({status}).where(and(eq(tasks.id,task.id),eq(tasks.ownerId,ownerId),eq(tasks.status,task.status))).returning();
+ if(!updated)return res.code(409).send({error:'Task changed'});
+ return {task:updated};
+ });
+ },{prefix:'/api/v1'});
+}
