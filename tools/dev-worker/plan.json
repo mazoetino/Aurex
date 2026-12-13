@@ -1,0 +1,44 @@
+{
+  "jobs": [
+    {
+      "id": "authenticated-api",
+      "status": "pending"
+    },
+    {
+      "id": "ai-provider",
+      "status": "pending"
+    },
+    {
+      "id": "persistent-memory",
+      "status": "pending"
+    },
+    {
+      "id": "task-orchestration",
+      "status": "pending"
+    },
+    {
+      "id": "policy-engine",
+      "status": "pending"
+    },
+    {
+      "id": "voice",
+      "status": "pending"
+    },
+    {
+      "id": "windows-bridge",
+      "status": "pending"
+    },
+    {
+      "id": "android",
+      "status": "pending"
+    },
+    {
+      "id": "business-integrations",
+      "status": "pending"
+    },
+    {
+      "id": "release-verification",
+      "status": "pending"
+    }
+  ]
+}
