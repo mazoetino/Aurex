@@ -5,18 +5,19 @@ import {and,eq,gte,count,sql} from 'drizzle-orm';
 import {z} from 'zod';
 import type {FastifyInstance} from 'fastify';
 
-type Provider='gemini'|'groq';
-type Options={geminiKey:string;geminiModel:string;groqKey?:string;groqModel?:string};
+type Provider='gemini'|'groq'|'openrouter';
+type Options={geminiKey?:string;geminiModel?:string;groqKey?:string;groqModel?:string;openrouterKey?:string;openrouterModel?:string};
 export function reasoning(opts:Options,reserve:(provider:Provider)=>Promise<boolean>,send=fetch):AIProvider{
  return {async respond(messages:readonly Message[]){
   if(!messages.length||Buffer.byteLength(JSON.stringify(messages))>24000)throw Error('Context limit');
-  for(const kind of ['gemini','groq'] as const){
+  for(const kind of ['gemini','groq','openrouter'] as const){
    const primary=kind==='gemini';
-   const key=primary?opts.geminiKey:opts.groqKey;
-   const model=primary?opts.geminiModel:opts.groqModel;
+   const key=primary?opts.geminiKey:kind==='groq'?opts.groqKey:opts.openrouterKey;
+   const model=primary?opts.geminiModel:kind==='groq'?opts.groqModel:opts.openrouterModel;
+   if(kind==='openrouter' && (!model || !/^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+:free$/.test(model)))continue;
    if(!key||!model||!await reserve(kind))continue;
-   const url=primary?'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent':'https://api.groq.com/openai/v1/chat/completions';
-   const body=primary?{contents:messages.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{maxOutputTokens:1024}}:{model,messages,max_tokens:1024};
+   const url=primary?'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent':kind==='groq'?'https://api.groq.com/openai/v1/chat/completions':'https://openrouter.ai/api/v1/chat/completions';
+   const body=primary?{contents:messages.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{maxOutputTokens:1024}}:{model,messages,max_tokens:1024,...(kind==='openrouter'?{provider:{allow_fallbacks:false,max_price:{prompt:0,completion:0}}}:{})};
    let response:Response;
    try{
     response=await send(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),
@@ -41,8 +42,9 @@ export function configuredAI(app:FastifyInstance,env:NodeJS.ProcessEnv){
  const key=z.string().trim().min(1);
  const ownerId=z.string().uuid().parse(env.AUREX_OWNER_ID);
  const limit=z.coerce.number().int().min(1).max(100).default(10).parse(env.AUREX_AI_DAILY_LIMIT);
- const options={geminiKey:key.parse(env.GEMINI_API_KEY),geminiModel:key.parse(env.GEMINI_MODEL),
-  groqKey:env.GROQ_API_KEY,groqModel:env.GROQ_MODEL};
+ const options={geminiKey:env.GEMINI_API_KEY,geminiModel:env.GEMINI_MODEL,
+  groqKey:env.GROQ_API_KEY,groqModel:env.GROQ_MODEL,openrouterKey:env.OPENROUTER_API_KEY,openrouterModel:env.OPENROUTER_MODEL};
+ if(!((options.geminiKey&&options.geminiModel)||(options.groqKey&&options.groqModel)||(options.openrouterKey&&options.openrouterModel&&/^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+:free$/.test(options.openrouterModel))))throw Error('No free reasoning provider configured');
  const {db,close}=connectDatabase(key.parse(env.DATABASE_URL));
  app.addHook('onClose',async()=>{await close()});
  const usage=()=>and(eq(auditEvents.ownerId,ownerId),eq(auditEvents.action,'ai.reserved'),gte(auditEvents.createdAt,sql`date_trunc('day', now(), 'UTC')`));
