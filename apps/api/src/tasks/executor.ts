@@ -1,10 +1,12 @@
+import {agentSchema,selectAgent,buildAgentPrompt} from '../agents/router.js';
+import type {AgentId} from '../agents/catalog.js';
 import type {FastifyInstance} from 'fastify';
 import {and,eq,asc} from 'drizzle-orm';
 import {z} from 'zod';
 import {connectDatabase} from '../db/client.js';
 import {tasks,auditEvents} from '../db/schema.js';
 import type {AIProvider} from '../ai/provider.js';
-const payloadSchema=z.object({title:z.string().min(1).max(200),description:z.string().max(4000).default('')});
+const payloadSchema=z.object({title:z.string().min(1).max(200),description:z.string().max(4000).default(''),agent:agentSchema.default('auto')});
 export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;ownerId:string;provider:AIProvider}){
  const ownerId=z.string().uuid().parse(config.ownerId);
  const {db,close}=connectDatabase(config.databaseUrl);
@@ -21,17 +23,19 @@ export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;
  });
  if(!job)return;
  let result:string|undefined;
+ let agent:AgentId|undefined;
  let error:string|undefined;
  const parsed=payloadSchema.safeParse(job.payload);
  if(!parsed.success)error='Invalid task payload';
  else {
- try{result=await config.provider.respond([{role:'user',content:'Provide a text-only analysis or plan for the following task. You have no tools and cannot perform external actions. Do not claim to have executed them. Task: '+JSON.stringify(parsed.data)}]);}
+ agent=selectAgent(parsed.data.title,parsed.data.description,parsed.data.agent);
+ try{result=await config.provider.respond([{role:'user',content:buildAgentPrompt(agent,parsed.data)}]);}
  catch{error='AI provider failed';}
  }
  const status=error?'failed':'succeeded';
  await db.transaction(async tx=>{
- const [updated]=await tx.update(tasks).set({status,payload:{input:job.payload,result,error,completedAt:new Date().toISOString()}}).where(and(eq(tasks.id,job.id),eq(tasks.ownerId,ownerId),eq(tasks.status,'running'))).returning();
- if(updated)await tx.insert(auditEvents).values({ownerId,action:'task.'+status,details:{taskId:job.id}});
+ const [updated]=await tx.update(tasks).set({status,payload:{input:job.payload,agent,result,error,completedAt:new Date().toISOString()}}).where(and(eq(tasks.id,job.id),eq(tasks.ownerId,ownerId),eq(tasks.status,'running'))).returning();
+ if(updated)await tx.insert(auditEvents).values({ownerId,action:'task.'+status,details:{taskId:job.id,agent:agent??null}});
  });
  }
  function schedule(delay:number){
