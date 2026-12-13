@@ -1,6 +1,6 @@
 import {calculate} from '../commands.js';
 import {createHash,timingSafeEqual} from 'node:crypto';
-import {agentSchema,selectAgent,buildAgentPrompt} from '../agents/router.js';
+import {agentSchema,selectAgent,workOnTask} from '../agents/router.js';
 import type {AgentId} from '../agents/catalog.js';
 import type {FastifyInstance} from 'fastify';
 import {and,eq,asc,gte,count,sql} from 'drizzle-orm';
@@ -85,6 +85,8 @@ export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;
  if(!job)return;
  requested=true;
  let result:string|undefined;
+ let reviewer:AgentId|undefined;
+ let review:string|undefined;
  let agent:AgentId|undefined;
  let error:string|undefined;
  const parsed=payloadSchema.safeParse(job.payload);
@@ -97,13 +99,13 @@ export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;
   if(/^(Use |Cannot |Result exceeds)/.test(builtIn))error=builtIn;
   else result=builtIn;
  }else if(!config.provider)error='No local model';
- else try{result=await config.provider.respond([{role:'user',content:buildAgentPrompt(agent,parsed.data)}]);}
+ else try{({result,reviewer,review}=await workOnTask(config.provider,parsed.data));}
  catch{error='AI provider failed';}
  }
  const status=error?'failed':'succeeded';
  await db.transaction(async tx=>{
- const [updated]=await tx.update(tasks).set({status,payload:{input:job.payload,agent,result,error,completedAt:new Date().toISOString()}}).where(and(eq(tasks.id,job.id),eq(tasks.ownerId,ownerId),eq(tasks.status,'running'))).returning();
- if(updated)await tx.insert(auditEvents).values({ownerId,action:'task.'+status,details:{taskId:job.id,agent:agent??null}});
+ const [updated]=await tx.update(tasks).set({status,payload:{input:job.payload,agent,reviewer,review,result,error,completedAt:new Date().toISOString()}}).where(and(eq(tasks.id,job.id),eq(tasks.ownerId,ownerId),eq(tasks.status,'running'))).returning();
+ if(updated)await tx.insert(auditEvents).values({ownerId,action:'task.'+status,details:{taskId:job.id,agent:agent??null,reviewer:reviewer??null,review:review??null}});
  });
  }
  function schedule(delay:number){

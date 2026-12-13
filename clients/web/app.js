@@ -52,7 +52,13 @@ bind('login',async()=>{
  el('workerStatus').textContent=!capabilities.executor?'Worker off. Tasks remain queued.':commandsOnly?'Use /calc or /margin as the task title for automatic calculations. Other tasks stay queued.':'The worker processes calculations and local AI plans.';
  el('pause').hidden=el('resume').hidden=!capabilities.executor;
  for(const c of conversations)el('thread').add(new Option(c.title,c.id));
- for(const name of Object.keys(agents))el('agent').add(new Option(name,name));
+ for(const name of Object.keys(agents)){
+  const option=new Option(name,name);
+  option.title=agents[name].purpose;
+  el('agent').add(option);
+ }
+ el('agentInfo').textContent=Object.keys(agents).length+' specialist roles. Auto selects a lead and optional reviewer based on the title and instructions.';
+ el('agent').onchange=()=>{el('agentInfo').textContent=agents[el('agent').value]?.purpose||'Automatic routing by task and specialty.'};
  el('desk').hidden=false;
  el('login').hidden=true;
  panel(false);
@@ -102,6 +108,12 @@ async function refresh(){
   const p=t.payload;
   const due=t.status==='pending'&&p.runAt?'After '+new Date(p.runAt).toLocaleString()+'\n':'';
   const node=card('list',t.status+' · '+(p.input||p).title,due+(p.result||p.error||p.description||''));
+  const route=(p.input||p).routing;
+  if(route){
+   const line=document.createElement('p');
+   line.textContent='Lead · '+route.lead+(route.reviewer?'  /  Review · '+route.reviewer+' ('+(p.review||'planned')+')':'')+(route.mode==='calculation'?'  /  Built-in calculation':'');
+   node.append(line);
+  }
   if(t.status==='pending'){
    const button=document.createElement('button');
    button.id='cancel-'+t.id;

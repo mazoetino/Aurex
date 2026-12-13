@@ -1,0 +1,37 @@
+name: Private AI
+on:
+  workflow_dispatch:
+  push:
+    paths: ['tools/private/**','apps/api/src/agents/**','.github/workflows/private.yml']
+permissions:
+  contents: read
+jobs:
+  private:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm ci
+          mkdir -p dist/private
+          node_modules/.bin/esbuild tools/private/assistant.ts --platform=node --format=esm --bundle --outfile=dist/private/private.mjs
+          cp tools/private/{README.md,Start-Private.ps1} dist/private/
+          node --check dist/private/private.mjs
+      - shell: pwsh
+        run: |
+          $null = [scriptblock]::Create((Get-Content -Raw dist/private/Start-Private.ps1))
+      - name: Test real local inference with synthetic input
+        run: |
+          docker run -d --name model -e OLLAMA_NO_CLOUD=1 -p 127.0.0.1:11439:11434 ollama/ollama:latest
+          trap 'docker rm -f model' EXIT
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:11439/api/tags
+          docker exec model ollama pull qwen2.5:0.5b
+          node dist/private/private.mjs --smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aurex-private-windows
+          path: dist/private/
+          if-no-files-found: error

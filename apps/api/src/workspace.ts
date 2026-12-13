@@ -1,5 +1,5 @@
 import {hasDeviceAccess} from './access.js';
-import {agentSchema} from './agents/router.js';
+import {agentSchema,planTask} from './agents/router.js';
 import {agents} from './agents/catalog.js';
 import {createHash,timingSafeEqual} from 'node:crypto';
 import type {FastifyInstance} from 'fastify';
@@ -26,7 +26,7 @@ export function registerWorkspace(app:FastifyInstance,config:{token:string;owner
  const p=z.object({title:z.string().trim().min(1).max(200),description:z.string().max(4000).default(''),agent:agentSchema.default('auto'),runAt:z.string().datetime().transform(v=>new Date(v).toISOString()).optional()}).strict().safeParse(req.body);
  if(!p.success)return res.code(400).send({error:'Invalid task'});
  const task=await db.transaction(async tx=>{
- const [created]=await tx.insert(tasks).values({ownerId,payload:p.data}).returning();
+ const [created]=await tx.insert(tasks).values({ownerId,payload:{...p.data,routing:planTask(p.data.title,p.data.description,p.data.agent)}}).returning();
  await tx.insert(auditEvents).values({ownerId,action:'task.created',details:{taskId:created.id}});
  return created;
  });

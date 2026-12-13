@@ -27,6 +27,6 @@
 </section>
 <section hidden id="work"><h1>Your tasks</h1><p><span id="workerStatus">Tasks are saved to your workspace.</span> Scheduled work may run late while the service sleeps.</p>
 <form id="enqueue"><input id="title" placeholder="Task title" required maxlength="200" aria-label="Task title"><select id="agent" aria-label="Specialist"><option value="auto">Automatic routing</option></select>
-<textarea id="description" maxlength="4000" placeholder="Context and instructions" aria-label="Instructions"></textarea><label>Run after (local time, optional)<input type="datetime-local" id="runAt"></label><button>Queue task</button></form>
+<p id="agentInfo"></p><textarea id="description" maxlength="4000" placeholder="Context and instructions" aria-label="Instructions"></textarea><label>Run after (local time, optional)<input type="datetime-local" id="runAt"></label><button>Queue task</button></form>
 <nav><button id="refresh">Refresh</button><button id="pause">Pause worker</button><button id="resume">Resume</button></nav>
 <div id="list"></div></section></section></main><script src="/app.js" type="module"></script></body></html>
