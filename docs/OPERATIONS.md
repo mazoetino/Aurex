@@ -1,0 +1,80 @@
+# AUREX preview operations and handover
+
+## Deployment record · 13 December 2026
+
+Release decision stays on hold. Only test data should be used. No public production endpoint has been verified.
+
+| Component | Evidence and remaining gate |
+| --- | --- |
+| GitHub | mazoetino/Aurex is public. Actions builds on push. [Native packages](https://github.com/mazoetino/Aurex/actions/runs/49137229058) built from c21e49e. No production signing or trusted updater. |
+| Windows | Tauri installer launches a separate local server through WebView. Confirm installation, removal, microphone permissions and session lock on Windows before release. |
+| Android | Kotlin debug APK supports single messages and task list/create. Its build checks the APK signature. Pairing on a physical device, production signing and native voice are outstanding. |
+| PostgreSQL | Two Drizzle migrations, six tables. Dedicated Neon database still needs provisioning and a restore rehearsal. Never import shared production credentials. |
+| Render | Free web service blueprint in render.yaml. Confirm isolated free capacity, no automatic billing and correct private environment before deployment. |
+| Cloudflare | Worker and assets in deploy/cloudflare. No verified URL, R2 bucket, automatic backup schedule or retention policy. |
+| AI | Gemini then Groq. OpenRouter is optional and restricted to explicit free routes. No live provider acceptance. Ollama overrides cloud routing when AUREX_LOCAL_MODEL is set. |
+| Speech | Server-side FFmpeg, whisper-cli and Piper require separately installed binaries and models. The preview container does not bundle them. |
+| Integrations | SupplyHub has an isolated read-only health contract. No business records, social publishing or unrestricted computer control are enabled. |
+
+## Windows and web setup
+
+Use Node 22 and a dedicated PostgreSQL 16 database. Work from the repository root. Use the tested source revision for the backend. Keep the server bound to loopback for local use.
+
+1. Run `npm ci` then `npm run build`.
+2. Copy apps/api/.env.example to apps/api/.env only if no existing file is present. Protect the file with owner-only access. Set DATABASE_URL to the dedicated database, AUREX_OWNER_ID to a stable UUID and AUREX_TOKEN to a password-manager-generated random token of at least 32 bytes encoded as hex. Keep cloud AI, voice and executor switches off initially. The example values are placeholders.
+3. Run `npm run db:migrate -w @aurex/api`. Run `node provision.mjs` from apps/api so dotenv sees that file. Return to the root and run `npm start -w @aurex/api`.
+4. Verify http://127.0.0.1:4000/health and confirm the process on port 4000 belongs to this installation before entering a token. Open http://127.0.0.1:4000/ and unlock. Queue and cancel a test task. A successful health response alone proves only HTTP liveness.
+5. For a Windows test machine, download windows-preview from the native build, extract and run the NSIS installer under a standard account. Follow device policy for unsigned binaries. Start the backend separately before choosing Open local workspace. The installer contains the client only.
+
+## Android pairing
+
+Use a dedicated test device and a verified HTTPS deployment. Extract android-preview and install the debug APK through the device's approved test process. In the web workspace open Android access, create a companion token and transfer it privately to the phone. Enter the trusted HTTPS origin without a path or port and the temporary token. Never use the owner token on the phone. Verify a test task appears on both clients and revocation denies the next phone request.
+
+A token permits reading all owner tasks and creating tasks and single chat messages. It expires after an hour or a server restart. Five tokens are supported per process. Revoke all disconnects every companion on that instance. Run a single instance until distributed revocation is supported.
+
+## Hosting and cost controls
+
+- Use dedicated free accounts without billing or overage capability. Verify remaining limits in each dashboard before activation. If free capacity or eligibility is unclear, leave the resource off. Never share a database, workspace budget or keys with SupplyHub.
+- Apply the migrations and provision the owner through a trusted administrative environment before starting Render. Use a restricted runtime database role. The blueprint leaves automatic deployment off. Populate secrets in the service environment. Keep generated AUREX_TOKEN in the owner's vault. Do not place service keys in clients or public workflows.
+- Set AUREX_ORIGIN in the Worker environment to the exact verified HTTPS Render origin with an aurex-prefixed hostname and no trailing slash. Deploy from deploy/cloudflare with Wrangler. Verify redirect rejection, unauthorized requests, frontend unlock and companion revocation before distributing the URL. Leave R2 inactive until hard cost controls and restore tests are available.
+- Set GEMINI_API_KEY and GEMINI_MODEL plus GROQ_API_KEY and GROQ_MODEL only after verifying both free accounts and data handling. Enable AUREX_FREE_AI_ENABLED. The default limit is ten outbound attempts per UTC day, including fallback calls. GET /api/v1/usage requires the owner token. Attempt limits cannot guarantee zero charges. For local reasoning, configure AUREX_LOCAL_MODEL with an installed Ollama model running on loopback instead.
+- Enable AUREX_EXECUTOR_ENABLED only for test plans after chat succeeds. On a local host with the speech tools on PATH, set absolute WHISPER_MODEL and PIPER_MODEL paths, then enable AUREX_VOICE_ENABLED. Verify a known spoken phrase, transcription, reply and audio playback. Cloud reasoning sends the transcript to the selected provider.
+- Scheduled execution is best effort. Sleeping servers do not execute tasks. Review quota and database activity daily. Idle polling backs off up to 15 minutes.
+
+## Incident response, backups and credential rotation
+
+1. Pause the worker in Tasks. Pause persists across restart and blocks new claims. Active calls may finish. For an emergency stop, suspend the service and stop local processes. Revoke companion access and provider keys if compromise is suspected. Check task.claimed, task.interrupted, executor.paused and executor.resumed events. Investigate claims older than ten minutes before manually resubmitting.
+2. Before each migration and daily during use, set libpq connection variables for AUREX only. Use a protected password file. Mount a separate high-entropy key file at AUREX_BACKUP_KEY_FILE. With Bash, PostgreSQL tools and GnuPG run `bash tools/ops/backup.sh /protected/aurex-YYYYMMDD.gpg` with a unique filename. Store both encrypted data and checksum separately from the key. Verify custody of the checksum.
+3. Restore only into an empty dedicated database named aurex_restore_ followed by lowercase letters, digits or underscores. Set PGDATABASE to that name. Run `bash tools/ops/restore.sh /protected/aurex-YYYYMMDD.gpg`. Compare all six tables, migrations and access controls. Start an isolated instance with execution disabled and verify history. Obtain owner approval before production cutover or destructive cleanup. Retain the original database for rollback.
+4. Keep a vault entry for each provider, the database role, backend owner token, backup keys and future signing keys. Record owner, recovery method, scopes, renewal date and last successful test. Use MFA and store recovery codes separately. Never paste secrets into issues, screenshots, chat or build logs.
+5. Rotate by provisioning a replacement, updating the private environment, restarting, testing and revoking the old credential. Preserve the owner UUID. Test that the old token fails. Keep old backup keys available for retained archives. Transfer vault access through the password manager and confirm independent recovery before removing another administrator.
+
+## Verification
+
+Set AUREX_TEST_DATABASE_URL only to an isolated migrated test database and run `npm test`. Without it the database tests skip. Check CI for the restore drill, container health and browser tests. CI uses synthetic microphone input and simulated provider responses. Actual devices, cloud integrations, production billing controls, alert delivery, signed updates and emergency shutdown still require acceptance.
+
+## Acceptance record
+
+[Backend build 4d8ed60](https://github.com/mazoetino/Aurex/actions/runs/49152147329) passed. The previous restore check assumed all tables had an id column. Revision 37f989d corrected the ordering and included table names in the digest.
+
+| Check | Result |
+| --- | --- |
+| TypeScript build, migrations and Node tests | Passed locally and in CI. Local count was 23 passed, zero skips. |
+| Authentication and quotas | Token checks, scoped access, expiry, revocation, request limit and task budget passed. |
+| Postgres | Conversation history, owner isolation, specialist execution, persisted pause, interrupted claim recovery and no replay passed. |
+| Provider and speech | Simulated fallback, refusal, budget, free-route filtering, loopback inference, synthetic audio and cleanup passed. Real models pending. |
+| Edge and business | Asset policy, origin rejection and isolated read-only transport passed. No live integrations tested. |
+| Device bridge | Signed job validation, denial and replay checks passed in process. No physical device control verified. |
+| Recovery | Encrypted dump, fresh restore, six-table digest and rejection of a nonempty target passed. |
+| Container and Chromium | Health, unlock, companion token issue/revocation, task create/cancel, missing-provider handling, fake microphone capture and lock passed at 390 and 1280 pixels. |
+| Native previews | Compilation and packaging passed. No device installation or production certificate verified. |
+
+The SHA-256 values below identify GitHub artifact archives. They do not certify the publisher. Compare the downloaded ZIP using Get-FileHash on Windows or sha256sum on Linux before extracting.
+
+| Archive | SHA-256 |
+| --- | --- |
+| [Windows](https://github.com/mazoetino/Aurex/actions/runs/49137229058/artifacts/16686570096) | 39d421c60a118da5b9a3f1cd6af8b846fb6c87c9a3cb90fdf916f2d997f820ac |
+| [Android](https://github.com/mazoetino/Aurex/actions/runs/49137229058/artifacts/16685738673) | 0e666d5eed3dd2649bbc377c516cd409f25eb92c6774f9181bc8707c603a80ce |
+| [Linux AMD64 container](https://github.com/mazoetino/Aurex/actions/runs/49152147329/artifacts/16692098350) | 88ab935ebedad7ca587c3e8a895eb08f68e69e4e155d98dfce99183a8a3f073f |
+
+For the container, extract the archive, verify the inner file with `sha256sum -c SHA256SUMS`, then use `docker load -i aurex-linux-amd64.tar.gz`. Migrate and provision the dedicated database first. Use a private environment file with HOST=0.0.0.0 and a database endpoint reachable from the container. Bind the host port only to loopback with `docker run --rm --env-file /protected/aurex.env -p 127.0.0.1:4000:4000 aurex:test`. Stop the container before switching to another local backend.
