@@ -1,7 +1,7 @@
 import os
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
- b=p.chromium.launch(headless=True)
+ b=p.chromium.launch(args=['--no-sandbox','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
  for width in [390,1280]:
   page=b.new_page(viewport=dict(width=width,height=800))
   page.set_default_timeout(4000)
@@ -19,6 +19,13 @@ with sync_playwright() as p:
   page.click('#send button')
   page.wait_for_selector('#status:has-text("provider")')
   assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+  page.click('summary')
+  page.click('#record')
+  page.wait_for_selector('#record:has-text("Stop recording")')
+  page.wait_for_timeout(500)
+  page.click('#record')
+  page.wait_for_selector('#recording:has-text("ready")')
+  assert page.eval_on_selector('#clip','e => e.files[0].size > 0')
   page.click('#lock')
   page.wait_for_selector('#login')
   print('passed',width)

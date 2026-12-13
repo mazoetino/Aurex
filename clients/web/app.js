@@ -31,6 +31,7 @@ function card(parent,title,text){
  return node;
 }
 function panel(tasks){
+ if(tasks&&recorder?.state==="recording")recorder.stop();
  el('talk').hidden=tasks;
  el('work').hidden=!tasks;
  el('chat').setAttribute('aria-pressed',String(!tasks));
@@ -96,6 +97,7 @@ for(const op of ['pause','resume'])bind(op,async()=>{
  return result.paused?'Paused. Active work can finish.':'Worker resumed.';
 });
 bind('speak',async()=>{
+ if(recorder?.state==='recording')return 'Stop recording first.';
  const file=el('clip').files[0];
  if(!file||file.size>5242880)return 'Choose audio up to 5 MiB.';
  const bytes=new Uint8Array(await file.arrayBuffer());
@@ -106,4 +108,40 @@ bind('speak',async()=>{
  const player=el('player');
  if(player.src)URL.revokeObjectURL(player.src);
  player.src=URL.createObjectURL(new Blob([Uint8Array.from(atob(result.audio),c=>c.charCodeAt(0))],{type:result.mimeType}));
+});
+
+let recorder,stopTimer;
+const record=el('record');
+if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)record.hidden=true;
+record.onclick=async()=>{
+ if(recorder?.state==='recording'){recorder.stop();return}
+ let stream;
+ record.disabled=true;
+ try{
+  const mimeType=['audio/webm','audio/mp4'].find(type=>MediaRecorder.isTypeSupported(type));
+  if(!mimeType)throw Error('No supported recorder');
+  stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  const chunks=[];
+  recorder=new MediaRecorder(stream,{mimeType});
+  recorder.ondataavailable=e=>chunks.push(e.data);
+  recorder.onstop=()=>{
+   clearTimeout(stopTimer);
+   stream.getTracks().forEach(track=>track.stop());
+   record.textContent='Record voice';
+   const selection=new DataTransfer();
+   selection.items.add(new File(chunks,'voice.'+mimeType.split('/')[1],{type:mimeType}));
+   el('clip').files=selection.files;
+   el('recording').textContent='Recording ready. Choose Process audio to send.';
+  };
+  recorder.start();
+  record.textContent='Stop recording';
+  el('recording').textContent='Recording for up to 60 seconds…';
+  stopTimer=setTimeout(()=>{if(recorder.state==='recording')recorder.stop()},60000);
+ }catch{
+  stream?.getTracks().forEach(track=>track.stop());
+  el('recording').textContent='Microphone unavailable. Choose an audio file.';
+ }finally{record.disabled=false}
+};
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&recorder?.state==='recording')recorder.stop();
 });

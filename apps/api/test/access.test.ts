@@ -1,0 +1,21 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import Fastify from 'fastify';
+import {registerAccess} from '../src/access.js';
+test('authentication precedes JSON parsing and the owner quota resets',async t=>{
+ const app=Fastify(),token='a'.repeat(32),url='/api/v1/test';
+ t.after(()=>app.close());
+ let now=0;
+ registerAccess(app,token,()=>now);
+ app.post(url,async()=>({ok:true}));
+ const bad=await app.inject({url,method:'POST',headers:{'content-type':'application/json'},payload:'{'});
+ assert.equal(bad.statusCode,401);
+ assert.equal(bad.headers['cache-control'],'no-store');
+ const request=()=>app.inject({url,method:'POST',headers:{authorization:'Bearer '+token}});
+ for(let i=0;i<120;i++)assert.equal((await request()).statusCode,200);
+ const limited=await request();
+ assert.equal(limited.statusCode,429);
+ assert.equal(limited.headers['retry-after'],'60');
+ now=60000;
+ assert.equal((await request()).statusCode,200);
+});

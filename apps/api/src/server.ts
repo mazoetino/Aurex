@@ -1,3 +1,4 @@
+import {registerAccess} from './access.js';
 import {registerClient} from './client.js';
 import {registerVoice} from './voice/routes.js';
 import {OpenAIVoice} from './voice/openai.js';
@@ -12,6 +13,7 @@ import {z} from 'zod';
 const env=z.object({PORT:z.coerce.number().int().min(1).max(65535).default(4000),HOST:z.string().default('127.0.0.1')}).parse(process.env);
 const app=Fastify({logger:true});
 registerClient(app);
+registerAccess(app,process.env.AUREX_TOKEN);
 app.get('/health',async()=>({status:'ok',service:'aurex-api',stage:'foundation'}));
 registerChat(app,process.env.AUREX_TOKEN,process.env.OPENAI_API_KEY && process.env.OPENAI_MODEL ? openAIProvider(process.env.OPENAI_API_KEY,process.env.OPENAI_MODEL):undefined);
 if(process.env.DATABASE_URL && process.env.AUREX_TOKEN && process.env.AUREX_OWNER_ID) registerWorkspace(app,{databaseUrl:process.env.DATABASE_URL,token:process.env.AUREX_TOKEN,ownerId:process.env.AUREX_OWNER_ID});
