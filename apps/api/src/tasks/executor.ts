@@ -18,7 +18,7 @@ export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;
   if(res.statusCode>=400)return;
   if(req.method==='POST'&&['/api/v1/tasks','/api/v1/executor/resume'].includes(req.routeOptions.url??'')){
    if(active)requested=true;
-   else if(!timer)schedule(0);
+   else {if(timer)clearTimeout(timer);schedule(0);}
   }
  });
 
