@@ -1,0 +1,26 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {reasoning} from '../src/ai/free.js';
+const opts={geminiKey:'test',geminiModel:'primary',groqKey:'backup',groqModel:'secondary'};
+const input=[{role:'user' as const,content:'hello'}];
+test('provider fallback reserves both calls and separates credentials',async()=>{
+ const used:string[]=[];
+ const ai=reasoning(opts,async k=>{used.push(k);return true},async(url,init)=>{
+  const headers=new Headers(init?.headers);
+  if(String(url).includes('googleapis')){
+   assert.equal(headers.get('authorization'),null);
+   return new Response(null,{status:429});
+  }
+  assert.equal(headers.get('x-goog-api-key'),null);
+  return Response.json({choices:[{message:{content:'ok'}}]});
+ });
+ assert.equal(await ai.respond(input),'ok');
+ assert.deepEqual(used,['gemini','groq']);
+});
+test('blocked responses and exhausted quota never cause extra network calls',async()=>{
+ let calls=0;
+ const send=async()=>{calls++;return Response.json({promptFeedback:{blockReason:'SAFETY'}})};
+ await assert.rejects(reasoning(opts,async()=>true,send).respond(input),/blocked/);
+ await assert.rejects(reasoning(opts,async()=>false,send).respond(input),/capacity/);
+ assert.equal(calls,1);
+});

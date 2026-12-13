@@ -13,6 +13,14 @@ export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;
  const {db,close}=connectDatabase(config.databaseUrl);
  let stopped=false;
  let paused=false;
+ let requested=false;
+ app.addHook('onResponse',async (req,res)=>{
+  if(res.statusCode>=400)return;
+  if(req.method==='POST'&&['/api/v1/tasks','/api/v1/executor/resume'].includes(req.routeOptions.url??'')){
+   if(active)requested=true;
+   else if(!timer)schedule(0);
+  }
+ });
 
  let timer:ReturnType<typeof setTimeout>|undefined;
  let active:Promise<void>|undefined;
@@ -40,6 +48,7 @@ export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;
  return claimed;
  });
  if(!job)return;
+ requested=true;
  let result:string|undefined;
  let agent:AgentId|undefined;
  let error:string|undefined;
@@ -59,7 +68,9 @@ export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;
  function schedule(delay:number){
  if(stopped)return;
  timer=setTimeout(()=>{
- active=tick().catch(()=>{app.log.error('Task executor iteration failed');}).finally(()=>{active=undefined;schedule(1000);});
+ timer=undefined;
+ requested=false;
+ active=tick().catch(()=>{app.log.error('Task executor iteration failed');}).finally(()=>{active=undefined;if(requested)schedule(1000);});
  },delay);
  }
  app.addHook('onReady',async()=>{schedule(0);});

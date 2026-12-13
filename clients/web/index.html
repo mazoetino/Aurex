@@ -12,7 +12,7 @@
 <select id="thread" aria-label="Conversation"><option value="">New conversation</option></select>
 <div id="history" aria-live="polite"></div>
 <form id="send"><textarea id="message" placeholder="Ask AUREX…" required maxlength="4000" aria-label="Message"></textarea><button>Send</button></form>
-<details><summary>Voice message</summary><p>Audio goes to the AI provider. Playback is synthetic. Voice messages are separate from chat history.</p>
+<details><summary>Voice message</summary><p>The server processes audio locally and sends the transcript to the configured reasoning provider. Playback is synthetic. Voice messages are separate from chat history.</p>
 <button id="record">Record voice</button><p id="recording"></p>
 <input id="clip" type="file" accept="audio/webm,audio/wav,audio/mpeg,audio/mp4" capture>
 <button id="speak">Process audio</button><p id="spoken"></p><audio controls id="player"></audio></details>
