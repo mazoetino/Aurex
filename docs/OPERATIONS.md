@@ -61,6 +61,12 @@ A token permits reading all owner tasks and creating tasks and single chat messa
 
 Set AUREX_TEST_DATABASE_URL only to an isolated migrated test database and run `npm test`. Without it the database tests skip. Check CI for the restore drill, container health and browser tests. CI uses synthetic microphone input and simulated provider responses. Actual devices, cloud integrations, production billing controls, alert delivery, signed updates and emergency shutdown still require acceptance.
 
+## Live preview verification
+
+Revision e782e1f passed [CI run 49155349559](https://github.com/mazoetino/Aurex/actions/runs/49155349559) with 24 tests, zero failures and zero skips. The six-table recovery drill and Chromium checks at 390 and 1280 pixels passed. Render reported this revision live on 13 December 2026. The process verified denied unauthenticated access followed by successful authenticated reads of tasks, conversations and agents before listening. The public login page and /health returned the expected preview state. This is a read-only smoke test. Live provider calls and physical device tests remain open.
+
+The [updated backend archive](https://github.com/mazoetino/Aurex/actions/runs/49155349559/artifacts/16693352970) has SHA-256 b1c548918b2ff75beee88c71f3d3f7f2bee26f74e4b1c3ec2f29947007983bf1. The older container below predates the startup gate.
+
 ## Acceptance record
 
 [Backend build 4d8ed60](https://github.com/mazoetino/Aurex/actions/runs/49152147329) passed. The previous restore check assumed all tables had an id column. Revision 37f989d corrected the ordering and included table names in the digest.
