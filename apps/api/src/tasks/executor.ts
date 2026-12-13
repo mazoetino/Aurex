@@ -70,7 +70,7 @@ export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;
  timer=setTimeout(()=>{
  timer=undefined;
  requested=false;
- active=tick().catch(()=>{app.log.error('Task executor iteration failed');}).finally(()=>{active=undefined;if(requested)schedule(1000);});
+ active=tick().catch(()=>{app.log.error('Task executor iteration failed');}).finally(()=>{active=undefined;schedule(requested?1000:30000);});
  },delay);
  }
  app.addHook('onReady',async()=>{schedule(0);});
