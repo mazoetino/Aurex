@@ -31,6 +31,32 @@ with sync_playwright() as p:
    page.click('#send button')
    page.wait_for_selector('#history article:has-text("'+expected+'")')
   assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+  page.evaluate("""()=>{
+   window.spokenTexts=[];
+   window.SpeechRecognition=class {
+    static async available(o){return o.processLocally?'available':'unavailable'}
+    get processLocally(){return this.local}
+    set processLocally(v){this.local=v}
+    start(){if(!this.local)throw Error();window.listener=this}
+    abort(){this.stopped=true}
+   };
+   window.SpeechSynthesisUtterance=class {constructor(text){this.text=text}};
+   speechSynthesis.getVoices=()=>[{lang:'en-US',localService:false},{lang:'en-US',localService:true}];
+   speechSynthesis.speak=u=>{if(u.voice.localService)spokenTexts.push(u.text)};
+  }""")
+  page.check('#aloud')
+  page.click('#listen')
+  page.evaluate("listener.onresult({results:[[{transcript:'What time is it?'}]]})")
+  assert page.evaluate("spokenTexts[0].startsWith('It is ') && listener.stopped")
+  page.click('#listen')
+  page.evaluate("listener.onresult({results:[[{transcript:'Calculate six times seven.'}]]})")
+  assert page.input_value('#message')=='/calc 6 * 7'
+  page.click('#send button')
+  page.wait_for_function("spokenTexts.at(-1).includes('42')")
+  page.evaluate("window.SpeechRecognition=class {start(){window.unsafe=true}}")
+  page.click('#listen')
+  page.wait_for_selector('#hearing:has-text("unavailable")')
+  assert not page.evaluate('window.unsafe')
   page.click('#talk summary')
   page.click('#record')
   page.wait_for_selector('#record:has-text("Stop recording")')

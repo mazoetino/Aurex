@@ -31,6 +31,7 @@ function card(parent,title,text){
  return node;
 }
 function panel(tasks){
+ if(tasks)endVoice();
  if(tasks&&recorder?.state==="recording")recorder.stop();
  el('talk').hidden=tasks;
  el('work').hidden=!tasks;
@@ -48,7 +49,7 @@ bind('login',async()=>{
  el('mode').textContent=[commandsOnly?'Built-in commands · AI chat off':'Local AI enabled',capabilities.executor?'Worker configured':'Queue only','Cloud chat off'].join('   /   ');
  el('message').placeholder=commandsOnly?'Try /help or /calc 45 * 12':'Ask AUREX…';
  el('speak').hidden=!capabilities.voice;
- el('voiceStatus').textContent=capabilities.voice?'':'Voice processing is off. You can test recording locally.';
+ el('voiceStatus').textContent=capabilities.voice?'':'File processing is off. Use Tap to talk above.';
  el('workerStatus').textContent=!capabilities.executor?'Worker off. Tasks remain queued.':commandsOnly?'Use /calc or /margin as the task title for automatic calculations. Other tasks stay queued.':'The worker processes calculations and local AI plans.';
  el('pause').hidden=el('resume').hidden=!capabilities.executor;
  for(const c of conversations)el('thread').add(new Option(c.title,c.id));
@@ -63,6 +64,16 @@ bind('login',async()=>{
  el('login').hidden=true;
  panel(false);
 },'submit');
+function say(text){
+ const synth=window.speechSynthesis;
+ const voice=synth?.getVoices().find(v=>v.localService&&v.lang.startsWith('en'));
+ if(!voice){hearing.textContent='Install a local English voice for spoken replies.';return}
+ const utterance=new SpeechSynthesisUtterance(text.slice(0,2000));
+ utterance.voice=voice;
+ utterance.onerror=e=>{if(!['interrupted','canceled'].includes(e.error))hearing.textContent='Playback failed. Check device speech settings.'};
+ synth.cancel();
+ synth.speak(utterance);
+}
 async function historyView(){
  const id=el('thread').value;
  el('history').replaceChildren();
@@ -76,12 +87,7 @@ async function historyView(){
  if(last&&synth&&['result','assistant'].includes(last.role)){
   el('read').hidden=el('quiet').hidden=false;
   el('read').onclick=()=>{
-   const voice=synth.getVoices().find(v=>v.localService&&v.lang.startsWith('en'));
-   if(!voice){el('status').textContent='No local English voice available on this device.';return}
-   const utterance=new SpeechSynthesisUtterance(last.content.slice(0,2000));
-   utterance.voice=voice;
-   synth.cancel();
-   synth.speak(utterance);
+   say(last.content);
   };
   el('quiet').onclick=()=>synth.cancel();
  }
@@ -100,6 +106,7 @@ bind('send',async()=>{
  await api('conversations/'+el('thread').value+'/chat',{message});
  el('message').value='';
  await historyView();
+ if(el('aloud').checked&&!el('read').hidden&&!document.hidden)el('read').click();
 },'submit');
 async function refresh(){
  const {tasks}=await api('tasks');
@@ -169,7 +176,7 @@ record.onclick=async()=>{
    const selection=new DataTransfer();
    selection.items.add(new File(chunks,'voice.'+mimeType.split('/')[1],{type:mimeType}));
    el('clip').files=selection.files;
-   el('recording').textContent='Recording ready. Choose Process audio to send.';
+   el('recording').textContent='Recording ready.';
   };
   recorder.start();
   record.textContent='Stop recording';
@@ -220,3 +227,94 @@ for(const button of el('quick').querySelectorAll('button')){
  };
 }
 window.addEventListener('pagehide',()=>window.speechSynthesis?.cancel());
+
+const hearing=el('hearing'),listen=el('listen');
+window.speechSynthesis?.getVoices();
+let session,timer;
+function endVoice(){
+ window.speechSynthesis?.cancel();
+ const previous=session;
+ session=null;
+ clearTimeout(timer);
+ listen.textContent='Tap to talk';
+ if(previous){
+  previous.abort();
+  hearing.textContent='Listening stopped.';
+ }
+}
+el('mute').onclick=endVoice;
+window.addEventListener('pagehide',endVoice);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)endVoice()});
+function hear(input){
+ const text=input.trim().replace(/[.?!]+$/,'');
+ const words=text.toLowerCase().replace(/^aurex[, ]+/, '');
+ let reply;
+ if(/^(what time is it|time)$/.test(words))reply='It is '+new Date().toLocaleTimeString('en',{hour:'numeric',minute:'2-digit'});
+ if(/^(hello|hi|hey)( aurex)?$/.test(words))reply='Hello. How can I help?';
+ if(/^(what is the date|date)$/.test(words))reply=new Date().toLocaleDateString('en',{dateStyle:'full'});
+ if(reply){
+  hearing.textContent=reply;
+  if(el('aloud').checked)say(reply);
+  return;
+ }
+ const commands=new Map([['my tasks','/tasks'],['my notes','/notes'],['help','/help']]);
+ const note=text.match(/^(?:save a note|note)\s+(.+)$/i);
+ const calc=words.match(/^(?:calculate|what is) (.+)$/);
+ let draft=commands.get(words)??(note?'/note '+note[1]:text);
+ if(calc){
+  const numbers='zero one two three four five six seven eight nine ten'.split(' ');
+  const expr=calc[1].split(/\s+/).map(w=>numbers.includes(w)?numbers.indexOf(w):w).join(' ')
+   .replace(/times|multiplied by|×|\bx\b/g,'*').replace(/plus/g,'+').replace(/minus/g,'-').replace(/divided by|÷/g,'/');
+  if(/^[\d .+*/()-]+$/.test(expr))draft='/calc '+expr;
+ }
+ const field=el('message');
+ field.value=[field.value,draft].filter(Boolean).join(' ');
+ hearing.textContent='Review the text. Send stores it in your workspace.';
+ field.focus();
+}
+listen.onclick=async()=>{
+ if(session){endVoice();return}
+ if(recorder?.state==='recording'){hearing.textContent='Stop recording first.';return}
+ endVoice();
+ const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ const unavailable='Offline English recognition unavailable. Use a browser with on-device speech or type your command.';
+ listen.disabled=true;
+ try{
+  if(!Recognition?.available||!('processLocally' in Recognition.prototype)){
+   hearing.textContent=unavailable;return;
+  }
+  const options={langs:['en-US'],processLocally:true};
+  const state=await Recognition.available(options);
+  if(state==='downloadable'&&Recognition.install){
+   if(confirm('Download the English speech pack to this device?')){
+    hearing.textContent='Installing speech pack…';
+    hearing.textContent=await Recognition.install(options)?'Ready. Tap to talk.':unavailable;
+   }else hearing.textContent=unavailable;
+   return;
+  }
+  if(state!=='available'||document.hidden||el('talk').hidden){
+   hearing.textContent=state==='downloading'?'Speech pack downloading. Try again shortly.':unavailable;return;
+  }
+  const r=new Recognition();
+  r.lang='en-US';
+  r.processLocally=true;
+  if(r.processLocally!==true)throw Error();
+  r.onresult=e=>{
+   if(session!==r)return;
+   endVoice();
+   hear(e.results[0][0].transcript);
+  };
+  r.onerror=e=>{
+   if(session!==r)return;
+   endVoice();
+   hearing.textContent=e.error==='not-allowed'?'Allow microphone access to speak.':'Speech unavailable. Check the microphone and English speech pack.';
+  };
+  r.onend=()=>{if(session===r)endVoice()};
+  session=r;
+  listen.textContent='Cancel listening';
+  hearing.textContent='Listening for one phrase…';
+  timer=setTimeout(endVoice,20000);
+  r.start();
+ }catch{endVoice();hearing.textContent=unavailable}
+ finally{listen.disabled=false}
+};

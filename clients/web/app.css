@@ -4,3 +4,4 @@
 #history article:nth-child(even){border-left:3px solid #75ecd2}
 button:hover{border-color:#75ecd2}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #75ecd2;outline-offset:3px}
 #quick{display:flex;flex-wrap:wrap}#mode{grid-column:1;grid-row:3} #quick button{white-space:normal}
+#aloud{width:auto;margin:0 4px 0 12px;vertical-align:middle}#mute{margin-left:8px}#hearing{font-size:.92rem}
