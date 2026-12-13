@@ -106,7 +106,7 @@ bind('send',async()=>{
  await api('conversations/'+el('thread').value+'/chat',{message});
  el('message').value='';
  await historyView();
- if(el('aloud').checked&&!el('read').hidden&&!document.hidden)el('read').click();
+ if(el('aloud').checked&&!el('read').hidden&&!document.hidden)el('read').onclick();
 },'submit');
 async function refresh(){
  const {tasks}=await api('tasks');
