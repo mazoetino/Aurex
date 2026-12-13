@@ -13,3 +13,8 @@
 
 ## Account-independent executor reliability
 - Retain a 30-second idle poll, including after transient database errors and daily quota exhaustion; drain queued work at one-second intervals. No automatic replay of running tasks. Verify in CI and deployed integration tests.
+
+## Offline and integration verification (2026-12-13)
+- CI #45 (49142348468): 16/17 tests passed, including offline inference and free OpenRouter routing; PostgreSQL task execution failed because the idle timer prevented immediate wakeup. Fixed wakeup on task submission/resume; rerun pending.
+- SupplyHub health transport now injectable; three mock tests cover GET-only, origin restrictions and upstream failure. No live calls or external account changes. Business data endpoints remain unimplemented.
+- Local inference uses explicit AUREX_LOCAL_MODEL and loopback Ollama only; actual device performance remains unverified.
