@@ -24,3 +24,21 @@ test('blocked responses and exhausted quota never cause extra network calls',asy
  await assert.rejects(reasoning(opts,async()=>false,send).respond(input),/capacity/);
  assert.equal(calls,1);
 });
+
+test('OpenRouter works independently and requests only explicit free routes',async()=>{
+ const used:string[]=[];
+ const ai=reasoning({openrouterKey:'test',openrouterModel:'vendor/model:free'},async k=>{used.push(k);return true},async(url,init)=>{
+  assert.equal(String(url),'https://openrouter.ai/api/v1/chat/completions');
+  assert.equal(new Headers(init?.headers).get('authorization'),'Bearer test');
+  const body=JSON.parse(String(init?.body));
+  assert.equal(body.model,'vendor/model:free');
+  assert.deepEqual(body.provider,{allow_fallbacks:false,max_price:{prompt:0,completion:0}});
+  return Response.json({choices:[{message:{content:'ok'}}]});
+ });
+ assert.equal(await ai.respond(input),'ok');
+ assert.deepEqual(used,['openrouter']);
+});
+test('paid OpenRouter routes never reserve or send',async()=>{
+ const ai=reasoning({openrouterKey:'test',openrouterModel:'vendor/model'},async()=>{throw Error('unexpected reservation')},async()=>{throw Error('unexpected request')});
+ await assert.rejects(ai.respond(input),/capacity/);
+});
