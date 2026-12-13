@@ -10,3 +10,6 @@
 - Verify actual provider accounts, quota and pricing constraints, voice models and device pairing on Windows/Android.
 - Audit scheduling, specialist agents, approvals, audit persistence, SupplyHub read-only API and social management against scope; no external writes without approval.
 - Verify deployment, recovery, end-to-end workflows and secure credential handover. No production-ready claim until all gates pass.
+
+## Account-independent executor reliability
+- Retain a 30-second idle poll, including after transient database errors and daily quota exhaustion; drain queued work at one-second intervals. No automatic replay of running tasks. Verify in CI and deployed integration tests.
