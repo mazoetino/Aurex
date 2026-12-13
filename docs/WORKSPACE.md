@@ -1,0 +1,3 @@
+# Single-owner workspace
+Set DATABASE_URL, AUREX_TOKEN (random secret at least 32 characters) and AUREX_OWNER_ID (UUID of an existing users row). Generate and apply Drizzle migrations before use. Provision the owner through an authorized database administration session. Use TLS for remote access. Never expose the token to a public frontend.
+GET /api/v1/tasks lists up to 100 owner tasks. POST /api/v1/tasks accepts title and optional description. POST /api/v1/tasks/:id/cancel cancels pending tasks only. All require Bearer authentication. These endpoints record work; they do not execute jobs. Multi-user identity, persistent chat memory, integration tests and production deployment remain pending.
