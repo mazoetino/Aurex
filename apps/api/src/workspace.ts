@@ -6,7 +6,7 @@ import type {FastifyInstance} from 'fastify';
 import {and,eq,desc} from 'drizzle-orm';
 import {z} from 'zod';
 import {connectDatabase} from './db/client.js';
-import {tasks,users} from './db/schema.js';
+import {tasks,users,auditEvents} from './db/schema.js';
 import {transition,type TaskState} from './tasks/state.js';
 const digest=(s:string)=>createHash('sha256').update(s).digest();
 export function registerWorkspace(app:FastifyInstance,config:{token:string;ownerId:string;databaseUrl:string}){
@@ -25,7 +25,11 @@ export function registerWorkspace(app:FastifyInstance,config:{token:string;owner
  routes.post('/tasks',{bodyLimit:8192},async(req,res)=>{
  const p=z.object({title:z.string().trim().min(1).max(200),description:z.string().max(4000).default(''),agent:agentSchema.default('auto')}).strict().safeParse(req.body);
  if(!p.success)return res.code(400).send({error:'Invalid task'});
- const [task]=await db.insert(tasks).values({ownerId,payload:p.data}).returning();
+ const task=await db.transaction(async tx=>{
+ const [created]=await tx.insert(tasks).values({ownerId,payload:p.data}).returning();
+ await tx.insert(auditEvents).values({ownerId,action:'task.created',details:{taskId:created.id}});
+ return created;
+ });
  return res.code(201).send({task});
  });
  routes.post('/tasks/:id/cancel',async(req,res)=>{
@@ -35,7 +39,11 @@ export function registerWorkspace(app:FastifyInstance,config:{token:string;owner
  if(!task)return res.code(404).send({error:'Not found'});
  if(task.status!=='pending')return res.code(409).send({error:'Only pending tasks can be cancelled'});
  const status=transition(task.status as TaskState,'cancelled');
- const [updated]=await db.update(tasks).set({status}).where(and(eq(tasks.id,task.id),eq(tasks.ownerId,ownerId),eq(tasks.status,task.status))).returning();
+ const updated=await db.transaction(async tx=>{
+ const [row]=await tx.update(tasks).set({status}).where(and(eq(tasks.id,task.id),eq(tasks.ownerId,ownerId),eq(tasks.status,task.status))).returning();
+ if(row)await tx.insert(auditEvents).values({ownerId,action:'task.cancelled',details:{taskId:row.id}});
+ return row;
+ });
  if(!updated)return res.code(409).send({error:'Task changed'});
  return {task:updated};
  });
