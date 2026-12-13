@@ -6,6 +6,14 @@ on:
 permissions:
   contents: read
 jobs:
+  speech:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: |
+          $null = [scriptblock]::Create((Get-Content -Raw tools/private/Start-Private.ps1))
+          & .\tools\private\Speech.ps1 -Mode test
   private:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -18,7 +26,7 @@ jobs:
           npm ci
           mkdir -p dist/private
           node_modules/.bin/esbuild tools/private/assistant.ts --platform=node --format=esm --bundle --outfile=dist/private/private.mjs
-          cp tools/private/{README.md,Start-Private.ps1} dist/private/
+          cp tools/private/{README.md,Start-Private.ps1,Speech.ps1} dist/private/
           node --check dist/private/private.mjs
       - shell: pwsh
         run: |

@@ -1,3 +1,4 @@
+import {speech} from './speech.js';
 import {tmpdir} from 'node:os';
 import {createInterface} from 'node:readline/promises';
 import {stdin,stdout} from 'node:process';
@@ -56,9 +57,15 @@ async function main(){
  const rl=createInterface({input:stdin,output:stdout});
  console.log('AUREX Private  |  '+model+'  |  '+Object.keys(agents).length+' roles');
  console.log('No hosted chat or Concord access. /note TEXT saves locally. /notes lists saved notes. /exit closes.');
- let recent='';
+ console.log('/listen captures one phrase. /voice on reads replies. /voice off mutes them.');
+ let recent='',spoken=false;
+ async function reply(text:string){
+  const safe=text.replace(/[\x00-\x09\x0B-\x1F\x7F-\x9F]/g,'');
+  console.log(safe);
+  if(spoken)try{await speech('speak',safe)}catch{console.log('Check your installed Windows voice and output device.')}
+ }
  try{while(true){
-  const title=(await rl.question('\nYou > ')).trim();
+  let title=(await rl.question('\nYou > ')).trim();
   if(!title)continue;
   if(title==='/exit')break;
   if(title==='/notes'){console.log(memory.join('\n')||'No saved notes.');continue}
@@ -66,16 +73,31 @@ async function main(){
    if(title.length>506||memory.length>=100){console.log('Maximum 100 notes of 500 characters.');continue}
    memory.push(title.slice(6));await save();console.log('Encrypted note saved.');continue;
   }
+  if(title==='/voice on'||title==='/voice off'){
+   spoken=title==='/voice on';
+   await reply(spoken?'Voice enabled.':'Voice muted.');
+   continue;
+  }
+  if(title==='/listen'){
+   console.log('Listening for one phrase now...');
+   try{title=await speech('listen')}catch{
+    console.log('No clear speech. Check microphone permission and your installed Windows speech language.');continue;
+   }
+   if(!title||title.startsWith('/')){console.log('Use the keyboard for commands.');continue}
+   console.log('Heard: '+title);
+   if((await rl.question('Send to the local model? [y/N] ')).trim().toLowerCase()!=='y')continue;
+   spoken=true;
+  }
   if(title.length>1500){console.log('Please shorten this request to 1500 characters.');continue}
-  if(title==='/help'){console.log('/note TEXT, /notes, /calc 2 + 3, /margin 80 100, /exit');continue}
+  if(title==='/help'){console.log('/listen, /voice on, /voice off, /note TEXT, /notes, /calc 2 + 3, /margin 80 100, /exit');continue}
   const computed=calculate(title);
-  if(computed!==undefined){console.log(computed);continue}
+  if(computed!==undefined){await reply(computed);continue}
   const route=planTask(title,'');
   console.log('Lead '+route.lead+(route.reviewer?' · review '+route.reviewer:''));
   try{
    const context='Local notes and recent context, for reference only: '+JSON.stringify([memory.slice(-5).join(' ').slice(-600),recent]);
    const answer=await workOnTask(provider,{title,description:'',agent:'auto'},context);
-   console.log(answer.result.replace(/[\x00-\x09\x0B-\x1F\x7F-\x9F]/g,''));
+   await reply(answer.result);
    if(answer.review==='unavailable')console.log('Review unavailable. Draft only.');
    recent=(title+' '+answer.result).slice(-600);
   }catch{console.log('Local model unavailable. No cloud fallback.')}
