@@ -49,6 +49,7 @@ bind('login',async()=>{
  el('message').placeholder=commandsOnly?'Try /help or /calc 45 * 12':'Ask AUREX…';
  el('speak').hidden=!capabilities.voice;
  el('voiceStatus').textContent=capabilities.voice?'':'Voice processing is off. You can test recording locally.';
+ el('workerStatus').textContent=!capabilities.executor?'Worker off. Tasks remain queued.':commandsOnly?'Use /calc or /margin as the task title for automatic calculations. Other tasks stay queued.':'The worker processes calculations and local AI plans.';
  el('pause').hidden=el('resume').hidden=!capabilities.executor;
  for(const c of conversations)el('thread').add(new Option(c.title,c.id));
  for(const name of Object.keys(agents))el('agent').add(new Option(name,name));
@@ -99,7 +100,8 @@ async function refresh(){
  el('list').replaceChildren();
  for(const t of tasks){
   const p=t.payload;
-  const node=card('list',t.status+' · '+(p.input||p).title,p.result||p.error||p.description||'');
+  const due=t.status==='pending'&&p.runAt?'After '+new Date(p.runAt).toLocaleString()+'\n':'';
+  const node=card('list',t.status+' · '+(p.input||p).title,due+(p.result||p.error||p.description||''));
   if(t.status==='pending'){
    const button=document.createElement('button');
    button.id='cancel-'+t.id;
@@ -112,7 +114,7 @@ async function refresh(){
 bind('jobs',async()=>{panel(true);await refresh()});
 bind('refresh',refresh);
 bind('enqueue',async()=>{
- await api('tasks',{title:el('title').value,description:el('description').value,agent:el('agent').value});
+ await api('tasks',{title:el('title').value,description:el('description').value,agent:el('agent').value,runAt:el('runAt').value?new Date(el('runAt').value).toISOString():undefined});
  el('enqueue').reset();
  await refresh();
 },'submit');

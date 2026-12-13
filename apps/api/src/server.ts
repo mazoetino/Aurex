@@ -27,7 +27,6 @@ registerChat(app,process.env.AUREX_TOKEN,ai?{reply:message=>ai.respond([{role:'u
 if(process.env.DATABASE_URL && process.env.AUREX_TOKEN && process.env.AUREX_OWNER_ID) registerWorkspace(app,{databaseUrl:process.env.DATABASE_URL,token:process.env.AUREX_TOKEN,ownerId:process.env.AUREX_OWNER_ID});
 if(process.env.DATABASE_URL && process.env.AUREX_TOKEN && process.env.AUREX_OWNER_ID) registerMemory(app,{databaseUrl:process.env.DATABASE_URL,token:process.env.AUREX_TOKEN,ownerId:process.env.AUREX_OWNER_ID,provider:ai});
 if(process.env.AUREX_EXECUTOR_ENABLED==='true'){
- if(!ai)throw Error('Executor needs configured reasoning');
  const cfg=z.object({DATABASE_URL:z.string().min(1),AUREX_OWNER_ID:z.string().uuid(),AUREX_TOKEN:z.string().min(32),AUREX_DAILY_TASK_LIMIT:z.coerce.number().int().min(1).max(100).default(20)}).parse(process.env);
  registerExecutor(app,{databaseUrl:cfg.DATABASE_URL,ownerId:cfg.AUREX_OWNER_ID,token:cfg.AUREX_TOKEN,dailyLimit:cfg.AUREX_DAILY_TASK_LIMIT,provider:ai});
 }

@@ -27,6 +27,7 @@ test('cloud diagnostic only accepts a fixed synthetic fixture and never receives
  assert.equal((await app.inject({method,url:url+'?input=private',headers})).statusCode,400);
  assert.equal((await app.inject({method,url:'/api/v1/chat',headers,payload:{message:'private'}})).statusCode,503);
  assert.equal(sent.length,0);
+ assert.equal((await app.inject({method,url:'/api/v1/chat',headers,payload:{message:'/margin 4 5'}})).json().reply,'Gross profit per unit 1.00 · Gross margin 20.00%');
  assert.deepEqual((await app.inject({method,url,headers})).json(),{passed:true});
  assert.deepEqual(sent,['Synthetic service check. Reply with only the digits for 17 plus 25.']);
 });

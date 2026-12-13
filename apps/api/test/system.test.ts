@@ -97,3 +97,42 @@ test('pause survives restart and expired claims are audited without retry',{skip
  const audit=await pool.query(`select count(*) from audit_events where "ownerId"=$1 and action='task.interrupted'`,[ownerId]);
  assert.equal(audit.rows[0].count,'1');
 });
+
+test('without AI the worker runs due calculations only and audits the completed task',{skip:!databaseUrl,timeout:15000},async t=>{
+ const pool=new pg.Pool({connectionString:databaseUrl});
+ const ownerId=randomUUID(),app=Fastify();
+ t.after(async()=>{await app.close();await pool.end()});
+ await pool.query("insert into users(id,name) values ($1,'schedule')",[ownerId]);
+ const config={databaseUrl:databaseUrl!,ownerId,token};
+ registerWorkspace(app,config);
+ registerExecutor(app,{...config,dailyLimit:10});
+ const post=(title:string,runAt?:string)=>app.inject({method:'POST',url:'/api/v1/tasks',headers,payload:{title,runAt}});
+ assert.equal((await post('/calc 1+2','tomorrow')).statusCode,400);
+ await post('Review customer email');
+ await post('/margin 4 5',new Date(Date.now()+3600000).toISOString());
+ await post('/calc 6 * 7',new Date(Date.now()-60000).toISOString());
+ for(let i=0;i<60;i++){
+  const tasks=(await app.inject({url:'/api/v1/tasks',headers})).json().tasks;
+  const done=tasks.find((x:any)=>x.status==='succeeded');
+  if(done){
+   assert.equal(done.payload.result,'42');
+   assert.equal(tasks.filter((x:any)=>x.status==='pending').length,2);
+   const rows=await pool.query(`select action from audit_events where "ownerId"=$1 and action='task.succeeded'`,[ownerId]);
+   assert.equal(rows.rowCount,1);
+   const due=Date.now()+1800;
+   const future=(await post('/calc 5 + 3',new Date(due).toISOString())).json().task;
+   for(let j=0;j<60;j++){
+    const row=await pool.query('select status,payload from tasks where id=$1',[future.id]);
+    if(row.rows[0].status==='succeeded'){
+     assert.ok(Date.now()>=due);
+     assert.equal(row.rows[0].payload.result,'8');
+     return;
+    }
+    await sleep(100);
+   }
+   assert.fail('Scheduled calculation never woke up');
+  }
+  await sleep(100);
+ }
+ assert.fail('Due calculation did not run');
+});

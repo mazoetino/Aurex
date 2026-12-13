@@ -23,7 +23,7 @@ export function registerWorkspace(app:FastifyInstance,config:{token:string;owner
  routes.get('/agents',async()=>({agents}));
  routes.get('/tasks',async()=>({tasks:await db.select().from(tasks).where(eq(tasks.ownerId,ownerId)).orderBy(desc(tasks.createdAt)).limit(100)}));
  routes.post('/tasks',{bodyLimit:8192},async(req,res)=>{
- const p=z.object({title:z.string().trim().min(1).max(200),description:z.string().max(4000).default(''),agent:agentSchema.default('auto')}).strict().safeParse(req.body);
+ const p=z.object({title:z.string().trim().min(1).max(200),description:z.string().max(4000).default(''),agent:agentSchema.default('auto'),runAt:z.string().datetime().transform(v=>new Date(v).toISOString()).optional()}).strict().safeParse(req.body);
  if(!p.success)return res.code(400).send({error:'Invalid task'});
  const task=await db.transaction(async tx=>{
  const [created]=await tx.insert(tasks).values({ownerId,payload:p.data}).returning();

@@ -1,3 +1,4 @@
+import {calculate} from '../commands.js';
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {agentSchema,selectAgent,buildAgentPrompt} from '../agents/router.js';
 import type {AgentId} from '../agents/catalog.js';
@@ -8,11 +9,11 @@ import {connectDatabase} from '../db/client.js';
 import {tasks,auditEvents,executorControls} from '../db/schema.js';
 import type {AIProvider} from '../ai/provider.js';
 const payloadSchema=z.object({title:z.string().min(1).max(200),description:z.string().max(4000).default(''),agent:agentSchema.default('auto')});
-export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;ownerId:string;provider:AIProvider;token:string;dailyLimit:number}){
+export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;ownerId:string;provider?:AIProvider;token:string;dailyLimit:number}){
  const ownerId=z.string().uuid().parse(config.ownerId);
  const {db,close}=connectDatabase(config.databaseUrl);
  let stopped=false;
- let idleDelay=1000;
+ let nextDelay:number|undefined;
  async function control(paused:boolean){
   await db.transaction(async tx=>{
    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${ownerId}))`);
@@ -58,9 +59,25 @@ export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;
  if(state?.paused)return;
  const day=new Date();day.setUTCHours(0,0,0,0);
  const [usage]=await tx.select({total:count()}).from(auditEvents).where(and(eq(auditEvents.ownerId,ownerId),eq(auditEvents.action,'task.claimed'),gte(auditEvents.createdAt,day)));
- if((usage?.total??0)>=config.dailyLimit)return;
- const [candidate]=await tx.select().from(tasks).where(and(eq(tasks.ownerId,ownerId),eq(tasks.status,'pending'))).orderBy(asc(tasks.createdAt),asc(tasks.id)).limit(1).for('update',{skipLocked:true});
- if(!candidate)return;
+ if((usage?.total??0)>=config.dailyLimit){
+  nextDelay=Math.max(1000,day.getTime()+86400000-Date.now()+1000);
+  return;
+ }
+ const due=sql`coalesce((${tasks.payload}->>'runAt')::timestamptz,${tasks.createdAt})`;
+ const eligible=and(eq(tasks.ownerId,ownerId),eq(tasks.status,'pending'),
+  config.provider?undefined:sql`lower(split_part(${tasks.payload}->>'title',' ',1)) in ('/calc','/margin')`
+ );
+ const [candidate]=await tx.select().from(tasks).where(and(eligible,sql`${due} <= now()`))
+  .orderBy(asc(due),asc(tasks.id)).limit(1).for('update',{skipLocked:true});
+ if(!candidate){
+  const [wake]=await tx.select({delay:sql<number>`extract(epoch from (min(${due})-now()))*1000`})
+   .from(tasks).where(eligible);
+  if(wake?.delay!=null)nextDelay=Math.max(1000,Math.min(86400000,Math.ceil(Number(wake.delay))));
+  const [running]=await tx.select({id:tasks.id}).from(tasks)
+   .where(and(eq(tasks.ownerId,ownerId),eq(tasks.status,'running'))).limit(1);
+  if(running)nextDelay=Math.min(nextDelay??601000,601000);
+  return;
+ }
  const [claimed]=await tx.update(tasks).set({status:'running',claimedAt:sql`now()`}).where(and(eq(tasks.id,candidate.id),eq(tasks.ownerId,ownerId),eq(tasks.status,'pending'))).returning();
  if(claimed)await tx.insert(auditEvents).values({ownerId,action:'task.claimed',details:{taskId:claimed.id}});
  return claimed;
@@ -74,7 +91,13 @@ export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;
  if(!parsed.success)error='Invalid task payload';
  else {
  agent=selectAgent(parsed.data.title,parsed.data.description,parsed.data.agent);
- try{result=await config.provider.respond([{role:'user',content:buildAgentPrompt(agent,parsed.data)}]);}
+ const builtIn=calculate(parsed.data.title);
+ if(builtIn!==undefined){
+  agent='finance';
+  if(/^(Use |Cannot |Result exceeds)/.test(builtIn))error=builtIn;
+  else result=builtIn;
+ }else if(!config.provider)error='No local model';
+ else try{result=await config.provider.respond([{role:'user',content:buildAgentPrompt(agent,parsed.data)}]);}
  catch{error='AI provider failed';}
  }
  const status=error?'failed':'succeeded';
@@ -88,7 +111,15 @@ export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;
  timer=setTimeout(()=>{
  timer=undefined;
  requested=false;
- active=tick().catch(()=>{app.log.error('Task executor iteration failed');}).finally(()=>{active=undefined;idleDelay=requested?1000:Math.min(900000,idleDelay*2);schedule(idleDelay);});
+ nextDelay=undefined;
+ active=tick().catch(()=>{
+  app.log.error('Task executor iteration failed');
+  nextDelay=60000;
+ }).finally(()=>{
+  active=undefined;
+  if(requested)schedule(1000);
+  else if(nextDelay!==undefined)schedule(nextDelay);
+ });
  },delay);
  }
  app.addHook('onReady',async()=>{schedule(0);});
