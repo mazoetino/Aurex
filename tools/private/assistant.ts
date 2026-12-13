@@ -81,4 +81,4 @@ async function main(){
   }catch{console.log('Local model unavailable. No cloud fallback.')}
  }}finally{rl.close();key.fill(0)}
 }
-main().catch(()=>{console.error('Private session stopped. Check local storage and the model installation.');process.exitCode=1});
+main().catch((err)=>{if(smoke)console.error(err.message);console.error('Private session stopped. Check local storage and the model installation.');process.exitCode=1});

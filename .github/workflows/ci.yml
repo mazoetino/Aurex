@@ -23,6 +23,12 @@ jobs:
       - run: npm run build
       - run: DATABASE_URL="$AUREX_TEST_DATABASE_URL" npm run db:migrate -w @aurex/api
       - run: npm test
+      - name: Concord read-only contract
+        working-directory: tools/concord
+        run: |
+          npm ci --ignore-scripts
+          node --check connect.mjs
+          npm test
       - name: Verify encrypted restore into a fresh database
         env:
           PGHOST: 127.0.0.1

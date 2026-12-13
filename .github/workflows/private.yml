@@ -25,9 +25,9 @@ jobs:
           $null = [scriptblock]::Create((Get-Content -Raw dist/private/Start-Private.ps1))
       - name: Test real local inference with synthetic input
         run: |
-          docker run -d --name model -e OLLAMA_NO_CLOUD=1 -p 127.0.0.1:11439:11434 ollama/ollama:latest
+          docker run -d --name model -e OLLAMA_NO_CLOUD=1 -p 127.0.0.1:11439:11434 ollama/ollama@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06
           trap 'docker rm -f model' EXIT
-          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:11439/api/tags
+          curl -fsS --retry 30 --retry-all-errors --retry-connrefused --retry-delay 1 http://127.0.0.1:11439/api/tags
           docker exec model ollama pull qwen2.5:0.5b
           node dist/private/private.mjs --smoke
       - uses: actions/upload-artifact@v4

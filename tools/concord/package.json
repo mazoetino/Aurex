@@ -1,0 +1,1 @@
+{"name":"aurex-concord","private":true,"type":"module","scripts":{"start":"node connect.mjs","test":"node --test *.test.mjs"},"dependencies":{"@modelcontextprotocol/sdk":"1.32.2"}}
