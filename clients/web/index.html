@@ -8,6 +8,11 @@
 <p role="status" id="status"></p>
 <section hidden id="desk">
 <nav><button id="chat">Conversations</button><button id="jobs">Tasks</button></nav>
+<details id="devices"><summary>Android access</summary>
+<p>Pair only with your own AUREX server. This one-hour token permits chat and listing or creating tasks. Keep it private.</p>
+<button id="issue">Create companion token</button> <button id="revoke">Revoke all companion tokens</button>
+<input id="companion" hidden readonly type="password" autocomplete="off" aria-label="Companion token">
+<button id="reveal" hidden>Show token</button></details>
 <section id="talk">
 <select id="thread" aria-label="Conversation"><option value="">New conversation</option></select>
 <div id="history" aria-live="polite"></div>

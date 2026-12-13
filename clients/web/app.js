@@ -1,9 +1,9 @@
 const el=id=>document.getElementById(id);
 let token='',busy=false;
 el('lock').onclick=()=>{el('login').reset();location.replace('/')};
-async function api(path,body){
+async function api(path,body,method){
  const res=await fetch('/api/v1/'+path,{
-  method:body?'POST':'GET',redirect:'error',cache:'no-store',
+  method:method||(body?'POST':'GET'),redirect:'error',cache:'no-store',
   headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},
   body:JSON.stringify(body),signal:AbortSignal.timeout(120000)
  });
@@ -144,4 +144,33 @@ record.onclick=async()=>{
 };
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&recorder?.state==='recording')recorder.stop();
+});
+
+let clearTokenTimer;
+function forgetCompanion(){
+ clearTimeout(clearTokenTimer);
+ el('companion').value='';
+ el('companion').type='password';
+ el('companion').hidden=el('reveal').hidden=true;
+ el('reveal').textContent='Show token';
+}
+bind('issue',async()=>{
+ forgetCompanion();
+ const device=await api('devices',{});
+ el('companion').value=device.token;
+ el('companion').hidden=el('reveal').hidden=false;
+ clearTokenTimer=setTimeout(forgetCompanion,60000);
+ return 'Displayed for one minute. Access expires at '+new Date(device.expires).toLocaleTimeString()+'.';
+});
+el('reveal').onclick=()=>{
+ const show=el('companion').type==='password';
+ el('companion').type=show?'text':'password';
+ el('reveal').textContent=show?'Hide token':'Show token';
+};
+el('devices').ontoggle=()=>{if(!el('devices').open)forgetCompanion()};
+bind('revoke',async()=>{
+ if(!confirm('Disconnect all paired devices from this server?'))return;
+ await api('devices',undefined,'DELETE');
+ forgetCompanion();
+ return 'All companion tokens revoked.';
 });
