@@ -1,20 +1,38 @@
+import {createHash,timingSafeEqual} from 'node:crypto';
 import {agentSchema,selectAgent,buildAgentPrompt} from '../agents/router.js';
 import type {AgentId} from '../agents/catalog.js';
 import type {FastifyInstance} from 'fastify';
-import {and,eq,asc} from 'drizzle-orm';
+import {and,eq,asc,gte,count,sql} from 'drizzle-orm';
 import {z} from 'zod';
 import {connectDatabase} from '../db/client.js';
 import {tasks,auditEvents} from '../db/schema.js';
 import type {AIProvider} from '../ai/provider.js';
 const payloadSchema=z.object({title:z.string().min(1).max(200),description:z.string().max(4000).default(''),agent:agentSchema.default('auto')});
-export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;ownerId:string;provider:AIProvider}){
+export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;ownerId:string;provider:AIProvider;token:string;dailyLimit:number}){
  const ownerId=z.string().uuid().parse(config.ownerId);
  const {db,close}=connectDatabase(config.databaseUrl);
  let stopped=false;
+ let paused=false;
+
  let timer:ReturnType<typeof setTimeout>|undefined;
  let active:Promise<void>|undefined;
+ const digest=(s:string)=>createHash('sha256').update(s).digest();
+ app.post('/api/v1/executor/pause',async(req,res)=>{
+ if(!timingSafeEqual(digest(req.headers.authorization??''),digest('Bearer '+config.token)))return res.code(401).send({error:'Unauthorized'});
+ paused=true;return {paused,active:!!active};
+ });
+ app.post('/api/v1/executor/resume',async(req,res)=>{
+ if(!timingSafeEqual(digest(req.headers.authorization??''),digest('Bearer '+config.token)))return res.code(401).send({error:'Unauthorized'});
+ paused=false;return {paused};
+ });
  async function tick(){
+ if(paused)return;
  const job=await db.transaction(async tx=>{
+ await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${ownerId}))`);
+ if(paused)return;
+ const day=new Date();day.setUTCHours(0,0,0,0);
+ const [usage]=await tx.select({total:count()}).from(auditEvents).where(and(eq(auditEvents.ownerId,ownerId),eq(auditEvents.action,'task.claimed'),gte(auditEvents.createdAt,day)));
+ if((usage?.total??0)>=config.dailyLimit)return;
  const [candidate]=await tx.select().from(tasks).where(and(eq(tasks.ownerId,ownerId),eq(tasks.status,'pending'))).orderBy(asc(tasks.createdAt),asc(tasks.id)).limit(1).for('update',{skipLocked:true});
  if(!candidate)return;
  const [claimed]=await tx.update(tasks).set({status:'running'}).where(and(eq(tasks.id,candidate.id),eq(tasks.ownerId,ownerId),eq(tasks.status,'pending'))).returning();
