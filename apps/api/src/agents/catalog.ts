@@ -1,4 +1,11 @@
 export const agents = {
+ executive:{purpose:"Review priorities, dependencies and resource tradeoffs",scopes:["read"]},
+ market:{purpose:"Market evidence, demand trends and dated source comparison",scopes:["read"]},
+ sales:{purpose:"Draft lead follow-ups and acquisition experiments without sending",scopes:["read"]},
+ social:{purpose:"Draft social content without publishing or inventing claims",scopes:["read"]},
+ product:{purpose:"Compare product coverage and assortment gaps",scopes:["read"]},
+ competitive:{purpose:"Compare public competitor evidence and identify uncertainties",scopes:["read"]},
+ learning:{purpose:"Review outcomes and propose improvements without changing policies",scopes:["read"]},
  privacy:{purpose:'Concord privacy and trust review using approved aggregate information only. Flag missing consent and exclude individual records.',scopes:['read']},
  quality:{purpose:'Test strategy, acceptance criteria, regression analysis and edge cases',scopes:['read']},
  infrastructure:{purpose:'Deployment, uptime, backups and recovery planning',scopes:['read']},

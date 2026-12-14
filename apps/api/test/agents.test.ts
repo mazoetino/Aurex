@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import {agents} from '../src/agents/catalog.js';
 import {agentSchema,planTask,workOnTask} from '../src/agents/router.js';
 test('all roles selectable and routing ranks unique strengths, prioritizing privacy review',()=>{
- assert.equal(Object.keys(agents).length,17);
+ assert.equal(Object.keys(agents).length,24);
+ assert.equal(planTask('Social media draft','privacy').lead,'social');
+ assert.equal(planTask('competitor comparison','').lead,'competitive');
+ assert.equal(planTask('learning journal','').lead,'learning');
  for(const name of Object.keys(agents))assert.equal(agentSchema.parse(name),name);
  const plan=planTask('Review GitHub code','Concord consent privacy and testing');
  assert.equal(plan.lead,'developer');

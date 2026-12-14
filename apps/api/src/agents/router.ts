@@ -4,6 +4,13 @@ import type {AIProvider} from '../ai/provider.js';
 export const agentSchema=z.enum(['auto',...Object.keys(agents) as AgentId[]]);
 export type AgentChoice=z.infer<typeof agentSchema>;
 const patterns:Record<AgentId,RegExp>={
+ executive:/\b(executive|priorities|roadmap|management)\b/gi,
+ market:/\b(market intelligence|market trends|demand forecast)\b/gi,
+ sales:/\b(sales|leads?|prospects?|conversion)\b/gi,
+ social:/\b(social media|facebook|instagram|tiktok|whatsapp)\b/gi,
+ product:/\b(product research|assortment|product coverage)\b/gi,
+ competitive:/\b(competitors?|competitive intelligence|competition)\b/gi,
+ learning:/\b(learning journal|lessons learned|feedback|outcomes?)\b/gi,
  privacy:/\b(concord(?:\.tech)?|consent|privacy|gdpr|trackers?|data subject)\b/gi,
  sentinel:/\b(security|vulnerability|incident|malware|audit|permissions|authentication)\b/gi,
  quality:/\b(test(?:s|ing)?|qa|regression|acceptance|coverage)\b/gi,

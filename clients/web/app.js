@@ -7,7 +7,7 @@ async function api(path,body,method){
   headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},
   body:JSON.stringify(body),signal:AbortSignal.timeout(120000)
  });
- if(!res.ok)throw Error(({401:'Invalid owner token.',404:'Feature unavailable or item missing.',429:'Busy. Try again shortly.',503:'Check owner and provider configuration.'})[res.status]||'Request failed ('+res.status+').');
+ if(!res.ok)throw Error(({401:'Invalid owner token.',409:'The entry changed or already exists. Search and review before editing.',404:'Feature unavailable or item missing.',429:'Busy. Try again shortly.',503:'Check owner and provider configuration.'})[res.status]||'Request failed ('+res.status+').');
  return res.json();
 }
 function bind(id,action,event='click'){
@@ -60,7 +60,9 @@ bind('login',async()=>{
  }
  el('agentInfo').textContent=Object.keys(agents).length+' specialist roles. Auto selects a lead and optional reviewer based on the title and instructions.';
  el('agent').onchange=()=>{el('agentInfo').textContent=agents[el('agent').value]?.purpose||'Automatic routing by task and specialty.'};
+ await greet().catch(()=>{});
  el('desk').hidden=false;
+ resetLock();
  el('login').hidden=true;
  panel(false);
 },'submit');
@@ -318,3 +320,85 @@ listen.onclick=async()=>{
  }catch{endVoice();hearing.textContent=unavailable}
  finally{listen.disabled=false}
 };
+
+let editing=null,lockTimer;
+function resetLock(){
+ if(el('desk').hidden)return;
+ clearTimeout(lockTimer);
+ lockTimer=setTimeout(()=>location.replace('/'),5*60*1000);
+}
+for(const event of ['keydown','pointerdown','wheel'])document.addEventListener(event,resetLock,{passive:true});
+window.addEventListener('pageshow',e=>{if(e.persisted)location.replace('/')});
+const lookup=async query=>(await api('knowledge/search',{query})).entries;
+async function greet(){
+ const rows=await lookup('preferred greeting name');
+ const name=rows.find(r=>r.topic==='preferred greeting name'&&r.category==='personal'&&r.provenance==='owner')?.content;
+ const hour=new Date().getHours();
+ const greeting=document.createElement('h2');
+ greeting.textContent='Good '+(hour<12?'morning':hour<18?'afternoon':'evening')+(name?', '+name.slice(0,50):'')+'.';
+ el('desk').prepend(greeting);
+}
+for(const category of 'personal business working semantic episodic procedural research conversation decision outcome'.split(' ')){
+ el('category').add(new Option(category,category));
+}
+function resetMemory(){
+ editing=null;
+ el('saveMemory').reset();
+ el('topic').readOnly=false;
+ el('remember').textContent='Remember';
+}
+el('resetMemory').onclick=resetMemory;
+async function listEntries(){
+ const rows=await lookup(el('query').value);
+ el('entries').replaceChildren();
+ if(!rows.length)el('entries').textContent='No matching entries.';
+ for(const row of rows){
+  const item=card('entries',row.topic,row.content+'\n'+row.category+' · '+row.provenance+' · expires '+new Date(row.expiresAt).toLocaleString());
+  const ref={id:row.id,revision:row.revision};
+  const edit=document.createElement('button'),forget=document.createElement('button');
+  edit.textContent='Correct';
+  edit.onclick=()=>{
+   editing={...ref,category:row.category};
+   el('topic').readOnly=true;
+   el('topic').value=row.topic;
+   el('category').value=row.category;
+   el('source').value=row.provenance;
+   el('detail').value=row.content;
+   el('days').value=Math.max(1,Math.ceil((Date.parse(row.expiresAt)-Date.now())/86400000));
+   el('consent').checked=false;
+   el('remember').textContent='Save correction';
+   el('detail').focus();
+  };
+  forget.textContent='Forget';
+  forget.onclick=async()=>{
+   if(busy||!confirm('Delete this memory from the active workspace?'))return;
+   forget.disabled=true;
+   try{
+    await api('knowledge/forget',ref);
+    if(editing?.id===row.id)resetMemory();
+    item.remove();
+   }catch(e){el('status').textContent=e.message;forget.disabled=false}
+  };
+  item.append(document.createElement('br'),edit,forget);
+ }
+}
+bind('findMemory',listEntries,'submit');
+bind('saveMemory',async()=>{
+ if(editing&&editing.category!==el('category').value)return 'Keep the original category for corrections.';
+ const body={...editing,category:el('category').value,topic:el('topic').value,content:el('detail').value,
+  provenance:el('source').value,days:Number(el('days').value),consent:el('consent').checked};
+ const result=await api('knowledge/'+(editing?'correct':'save'),body);
+ resetMemory();
+ el('query').value='';
+ await listEntries();
+ return result.duplicate?'Already stored. Original expiry unchanged.':'Memory saved.';
+},'submit');
+bind('exportMemory',async()=>{
+ if(!confirm('Download all active entries as an unencrypted JSON file?'))return;
+ const url=URL.createObjectURL(new Blob([JSON.stringify(await lookup(''),null,2)],{type:'application/json'}));
+ const link=document.createElement('a');
+ link.href=url;
+ link.download='aurex-memory.json';
+ link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),30000);
+});

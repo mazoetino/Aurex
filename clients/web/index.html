@@ -9,6 +9,22 @@
 <section hidden id="desk">
 <p id="mode"></p>
 <nav><button id="chat">Conversations</button><button id="jobs">Tasks</button></nav>
+<details id="memory">
+<summary>My memory</summary>
+<p>Choose what AUREX remembers. Keep secrets and sensitive details out. Working memory lasts one day.</p>
+<form id="findMemory"><label>Search your entries<input id="query" maxlength="160"></label><button>Search</button></form>
+<button id="exportMemory">Export all entries</button>
+<div id="entries"></div>
+<form id="saveMemory">
+<label>Category<select id="category"></select></label>
+<label>Topic<input id="topic" required maxlength="90" placeholder="Preferred greeting name"></label>
+<label>Detail<textarea id="detail" required maxlength="1000"></textarea></label>
+<label>Source<select id="source"><option value="owner">Provided by me</option><option value="observation">Observation</option><option value="assumption">Assumption</option><option value="outdated">Outdated</option></select></label>
+<label>Keep for days<input type="number" id="days" min="1" max="365" value="30" required></label>
+<label><input type="checkbox" required id="consent"> Store this entry in my hosted workspace</label>
+<button id="remember">Remember</button><button type="button" id="resetMemory">Clear form</button>
+</form>
+</details>
 <details id="devices"><summary>Connected devices</summary>
 <p>Pair only with your own AUREX server. This one-hour token permits chat and listing or creating tasks. Keep it private.</p>
 <button id="issue">Create companion token</button> <button id="revoke">Revoke all companion tokens</button>
