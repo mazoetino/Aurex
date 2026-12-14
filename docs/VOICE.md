@@ -14,3 +14,9 @@ Choose Listen for “AUREX” on a compatible browser with offline English recog
 Settings offers a speech rate and optional installed browser model. AUREX checks availability and never triggers a model download for chat. Ordinary questions in this mode are held locally until switching conversations, leaving the page or disabling the option. Built-in commands including typed “my tasks”, “save a note …” and “calculate six times seven” still use the hosted conversation after Send. Browser model output is displayed as text without tool access. A device without a model can use the built-in commands.
 
 Android companion builds with Piper require pairing to the hosted AUREX origin for speech. Only response text is synthesized. Tap to talk requires on-device recognition. Offline command text remains available without speech. Playback stops when the app loses focus. The companion token permits bounded speech synthesis in addition to chat and task access.
+
+## Web Live mode
+
+After unlock, choose Live and Start conversation. AUREX greets you by the owner-provided greeting name using Harare time and a daily question. On supported browsers, offline English recognition resumes after each Piper reply. Ordinary phrases go to the Gemini/Groq single-turn chat service. No previous turns, video or raw microphone audio go to those providers. Avoid speaking credentials. Private browser mode disables external questions in Live. Mutating commands require leaving Live for review.
+
+Use Interrupt to stop speech and listen, Pause to pause the microphone, or End to close. Camera off toggles optional front-camera self-view only. Camera stays on during microphone pauses until disabled. End, tab hiding or the four-minute session limit releases devices. This is turn-based audio with a local mirror, without visual interpretation or simultaneous duplex audio.

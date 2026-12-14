@@ -100,3 +100,13 @@ body.listening:after{content:"● Microphone on";position:fixed;left:12px;top:12
  #quick button{min-height:38px}
 }
 #listen{background:#9feaff;color:#071624;font-weight:650;min-height:46px;padding-inline:1.3rem}
+#openLive{background:linear-gradient(120deg,#96efff,#c1adff);color:#081022;font-weight:bold}
+#live{width:min(580px,94vw);max-height:93dvh;box-sizing:border-box;background:radial-gradient(ellipse at top,#112c49,#060916 65%);color:#f0f7ff;border:1px solid #415070;border-radius:30px;padding:26px;text-align:center}
+#live::backdrop{background:#010513eb}
+#liveState{color:#8eeeff;letter-spacing:.12em;text-transform:uppercase}
+#liveWords{font-size:clamp(19px,4vw,26px);line-height:1.35;max-height:24dvh;overflow:auto;overflow-wrap:anywhere}
+#liveInfo{color:#b8c5dc;font-size:14px}
+#live nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#liveEnd{background:#612437;color:white}
+#selfView{width:100px;aspect-ratio:3/4;position:absolute;right:14px;top:14px;border-radius:16px;object-fit:cover;transform:scaleX(-1)}
+#liveStage .aurex-orb{width:min(24vh,48vw)}

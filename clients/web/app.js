@@ -95,7 +95,7 @@ function stopPlayback(){
  if(playing){playing.pause();URL.revokeObjectURL(playing.src);playing=null}
  if(orb.dataset.state==='speaking')setOrb('standby');
 }
-async function say(text){
+async function say(text,finished){
  stopPlayback();
  if(document.hidden)return;
  const request=rendering=new AbortController();
@@ -112,11 +112,12 @@ async function say(text){
   if(request.signal.aborted||document.hidden)return;
   const audio=playing=new Audio(URL.createObjectURL(blob));
   audio.playbackRate=Number(el('pace').value);
-  audio.onended=()=>{if(audio===playing)stopPlayback()};
+  audio.onended=()=>{if(audio===playing){stopPlayback();finished?.()}};
+  audio.onerror=()=>{if(audio===playing){stopPlayback();if(finished)pauseLive('Playback failed. Tap to resume.')}};
   await audio.play();
-  if(playing===audio)setOrb('speaking');
+  if(playing===audio){setOrb('speaking');if(finished)el('liveState').textContent='Speaking'}
  }catch{
-  if(!request.signal.aborted){stopPlayback();hearing.textContent='Voice unavailable. Tap Read last reply to try again.'}
+  if(!request.signal.aborted){stopPlayback();if(finished)pauseLive('Playback unavailable. Tap to resume.');hearing.textContent='Voice unavailable. Tap Read last reply to try again.'}
  }
 }
 el('aloud').onchange=()=>{if(!el('aloud').checked)stopPlayback()};
@@ -144,8 +145,7 @@ bind('chat',()=>{panel(false);updateBrief()});
 bind('send',async()=>{
  let message=el('message').value.trim();
  if(!message)return 'Enter a message.';
- const identity=message.toLowerCase().replace(/[’]/g,"'").replace(/^(?:(?:hello|hey|hi|aurex)[, !.]+)+/,'').replace(/[?!.]+$/,'').trim();
- if(/^(?:who am i|who is (?:your owner|speaking|this)|who are you (?:speaking|talking) (?:to|with)|do you (?:know|remember|recognize|recognise) (?:me|who i am|my name)|what(?:'s| is) my (?:full )?name|tell me my name|what do you (?:know|remember) about me)$/.test(identity)){
+ if(identityQuestion(message)){
   const name=el('memory').hidden?undefined:await greetingName();
   localReply(message,name?'I know you as '+name+'. Good to hear from you!':'I don’t have a confirmed name saved yet. In My memory, add a personal entry called “Preferred greeting name” and select “Provided by me”.','Memory search');
   return;
@@ -414,15 +414,17 @@ async function startListening(wake,testing=false){
     el('checkResult').textContent=/^good morning[.!?]?$/i.test(phrase)?'Test phrase recognized on this device.':'Phrase did not match. Try again in a quiet room.';
     return;
    }
+   if(live.open&&liveActive){liveTurn(phrase);return}
    hear(phrase);
   };
   r.onerror=e=>{
    if(session!==r)return;
    endVoice();
    hearing.textContent=e.error==='not-allowed'?'Allow microphone access to speak.':'Speech unavailable. Check the microphone and English speech pack.';
+   if(liveActive)pauseLive(hearing.textContent);
    if(testing)el('checkResult').textContent=hearing.textContent;
   };
-  r.onend=()=>{if(session===r)endVoice()};
+  r.onend=()=>{if(session===r){endVoice();if(liveActive)pauseLive('Paused. Tap to resume.')}};
   session=r;
   setOrb('listening');
   listen.textContent='Cancel listening';
@@ -430,7 +432,7 @@ async function startListening(wake,testing=false){
   if(wake)el('wake').textContent='Stop wake mode';
   hearing.textContent=wake?'Microphone on for up to 2 minutes. Say “AUREX, what time is it?”':'Listening for one phrase…';
   if(testing)hearing.textContent='Microphone on. Say “good morning”.';
-  timer=setTimeout(endVoice,wake?120000:20000);
+  timer=setTimeout(()=>liveActive?pauseLive('Paused after silence.'):endVoice(),wake?120000:20000);
   r.start();
  }catch{endVoice();hearing.textContent=unavailable}
  finally{listen.disabled=false}
@@ -445,15 +447,24 @@ function resetLock(){
 for(const event of ['keydown','pointerdown','wheel'])document.addEventListener(event,resetLock,{passive:true});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.replace('/')});
 const lookup=async query=>(await api('knowledge/search',{query})).entries;
+function identityQuestion(message){
+ const identity=message.toLowerCase().replace(/[’]/g,"'").replace(/^(?:(?:hello|hey|hi|aurex)[, !.]+)+/,'').replace(/[?!.]+$/,'').trim();
+ return /^(?:who am i|who is (?:your owner|speaking|this)|who are you (?:speaking|talking) (?:to|with)|do you (?:know|remember|recognize|recognise) (?:me|who i am|my name)|what(?:'s| is) my (?:full )?name|tell me my name|what do you (?:know|remember) about me)$/.test(identity);
+}
 async function greetingName(){
  const rows=await lookup('preferred greeting name');
  return rows.find(r=>r.topic==='preferred greeting name'&&r.category==='personal'&&r.provenance==='owner')?.content;
  }
 async function greet(){
  const name=await greetingName();
- const hour=new Date().getHours();
- const greeting=el('welcome');
- greeting.textContent='Good '+(hour<12?'morning':hour<18?'afternoon':'evening')+(name?', '+name.slice(0,50):'')+'.';
+ el('welcome').textContent=opening(name);
+}
+function opening(name){
+ const now=new Date();
+ const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Harare',hour:'2-digit',hourCycle:'h23'}).format(now));
+ const period=hour<12?'morning':hour<18?'afternoon':'evening';
+ const prompts=hour<12?['How did you sleep?','What’s on your mind this morning?','What would you like to get done today?']:hour<18?['How’s your day going?','How’s the weather where you are?','What’s been the highlight of your day so far?']:['How was your day?','What went well today?','What’s on your mind for tomorrow?'];
+ return 'Good '+period+(name?', '+name.slice(0,50):'')+'. '+prompts[now.getUTCDate()%prompts.length];
 }
 for(const category of 'personal business working semantic episodic procedural research conversation decision outcome'.split(' ')){
  el('category').add(new Option(category,category));
@@ -887,3 +898,102 @@ bind('adviceSend',async()=>{
  el('adviceAnswer').textContent='AI suggestion · Verify before use\n'+answer;
  el('adviceAnswer').hidden=false;
 });
+
+const live=el('live'),selfView=el('selfView'),liveButton=el('liveStart');
+let liveActive=false,liveEpoch=0,camEpoch=0,liveTimeout;
+const orbHome=orb.parentNode;
+function pauseLive(label){
+ liveActive=false;
+ liveEpoch++;
+ endVoice();
+ liveButton.textContent='Resume';
+ el('liveState').textContent=label;
+}
+function stopSelf(){
+ camEpoch++;
+ selfView.srcObject?.getTracks().forEach(t=>t.stop());
+ selfView.srcObject=null;
+ selfView.hidden=true;
+ el('liveCam').textContent='Camera off';
+}
+function closeLive(){
+ if(!live.open)return;
+ clearTimeout(liveTimeout);
+ pauseLive('Ready');
+ stopSelf();
+ orbHome.prepend(orb);
+ el('liveWords').textContent='';
+ live.close();
+}
+el('openLive').onclick=()=>{
+ if(busy||recorder?.state==='recording')return;
+ releaseCamera();
+ endVoice();
+ live.showModal();
+ el('liveStage').append(orb);
+ el('liveWords').textContent=el('welcome').textContent;
+ liveButton.textContent='Start conversation';
+ liveTimeout=setTimeout(closeLive,240000);
+};
+live.oncancel=e=>{e.preventDefault();closeLive()};
+el('liveEnd').onclick=closeLive;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)closeLive()});
+window.addEventListener('pagehide',closeLive);
+el('liveCam').onclick=async()=>{
+ if(selfView.srcObject){stopSelf();return}
+ const id=++camEpoch;
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:480}}});
+  if(camEpoch!==id||!live.open||document.hidden){stream.getTracks().forEach(t=>t.stop());return}
+  selfView.srcObject=stream;
+  selfView.hidden=false;
+  stream.getVideoTracks()[0].onended=()=>{if(id===camEpoch)stopSelf()};
+  el('liveCam').textContent='Camera on · preview';
+ }catch{if(id===camEpoch)el('liveCam').textContent='Camera unavailable'}
+};
+async function liveListen(id){
+ if(!liveActive||id!==liveEpoch)return;
+ el('liveState').textContent='Starting microphone';
+ await startListening(false);
+ if(id!==liveEpoch)return;
+ if(!session){pauseLive(hearing.textContent);return}
+ liveButton.textContent='Pause';
+ el('liveState').textContent='Listening';
+}
+function liveSpeak(text,id){
+ if(!liveActive||id!==liveEpoch)return;
+ el('liveWords').textContent=text;
+ el('liveState').textContent='Preparing voice';
+ liveButton.textContent='Interrupt';
+ say(text,()=>liveListen(id));
+}
+liveButton.onclick=()=>{
+ if(liveActive&&session){pauseLive('Paused');return}
+ const first=liveButton.textContent==='Start conversation';
+ endVoice();
+ liveActive=true;
+ const id=++liveEpoch;
+ if(first)liveSpeak(el('welcome').textContent,id);
+ else liveListen(id);
+};
+async function liveTurn(text){
+ const id=++liveEpoch;
+ if(/^(end call|stop listening|goodbye)( aurex)?[.!]?$/i.test(text)){closeLive();return}
+ el('liveWords').textContent=text;
+ el('liveState').textContent='Thinking';
+ liveButton.textContent='Interrupt';
+ setOrb('working');
+ try{
+  const {draft,reply}=interpret(text);
+  if(identityQuestion(text)){
+   const name=await greetingName();
+   liveSpeak(name?'I know you as '+name+'.':'I don’t have a confirmed greeting name yet.',id);
+  }else if(reply)liveSpeak(reply,id);
+  else if(draft.startsWith('/')&&!/^\/(calc|margin) /.test(draft))liveSpeak('Please review that command in the conversation window.',id);
+  else if(!draft.startsWith('/')&&(!externalChat||el('localChat').checked))pauseLive('External chat off. Use the conversation window for private AI.');
+  else{
+   const result=await api('chat',{message:draft});
+   liveSpeak(result.reply,id);
+  }
+ }catch(error){if(id===liveEpoch)pauseLive(error.message)}
+}
