@@ -24,3 +24,6 @@ assert.ok(html.includes('id="archiveKey"')&&html.includes('id="diagnostics"'));
 const script=await (await check('/app.js',200)).text();
 assert.ok(script.includes('crypto.subtle.encrypt')&&script.includes('Test phrase recognized'));
 console.log('Hosted encrypted backup and device check controls verified');
+assert.ok(html.includes('id="adviceReview"')&&html.includes('id="adviceSend"'));
+assert.ok(script.includes("api('advice/review'")&&script.includes("api('advice/send'"));
+console.log('External advice review and consent controls shipped');

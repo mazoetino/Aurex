@@ -71,3 +71,5 @@ Run 49290809886 passed 37 tests plus two Concord fixture tests, dependency check
 ### Reviewed advice, 14 December 2026
 
 Owner-only web panel and fixed public questions for Gemini and Groq. Local mocked tests cover fallback, denied companion access, consent, expiry, field injection and replay. Provider keys absent on Render at inspection. Real provider calls, physical devices and production signing remain pending. No unrestricted external conversation.
+
+Render reported aa29d5c live on 14 December 2026 following GitHub run 49303490141 with 39 application tests and two Concord fixture tests passing. Web controls deployed with external requests disabled pending dedicated free-provider credentials and verification.
