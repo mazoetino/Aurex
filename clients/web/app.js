@@ -684,3 +684,71 @@ async function sessions(){
  }
 }
 bind('sessions',sessions);
+
+const archiveMagic=new TextEncoder().encode('AUREX01');
+function dismissArchive(){
+ el('archiveFile').value='';
+ el('archiveKey').value='';
+ el('restorable').replaceChildren();
+ el('dismiss').hidden=true;
+}
+el('dismiss').onclick=dismissArchive;
+el('memory').addEventListener('toggle',()=>{if(!el('memory').open)dismissArchive()});
+async function archiveKey(salt){
+ const value=el('archiveKey').value;
+ el('archiveKey').value='';
+ if(value.length<16||value.length>256||value===token)throw Error('Use a separate backup password of at least 16 characters.');
+ const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(value),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},base,
+  {name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+bind('encrypt',async()=>{
+ const salt=crypto.getRandomValues(new Uint8Array(16));
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const key=await archiveKey(salt);
+ const rows=await lookup('');
+ const bytes=new TextEncoder().encode(JSON.stringify(rows));
+ const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:archiveMagic},key,bytes);
+ const file=new Blob([archiveMagic,salt,iv,encrypted],{type:'application/octet-stream'});
+ const link=document.createElement('a');
+ link.download='aurex-'+new Date().toISOString().slice(0,10)+'.aurex';
+ link.href=URL.createObjectURL(file);
+ link.click();
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+ return 'Encrypted backup created. Open the file locally to check it.';
+});
+bind('decrypt',async()=>{
+ const file=el('archiveFile').files[0];
+ el('restorable').replaceChildren();
+ if(!file||file.size>5000000||file.size<51)throw Error('Select a valid AUREX backup.');
+ const bytes=new Uint8Array(await file.arrayBuffer());
+ if(!archiveMagic.every((v,i)=>bytes[i]===v))throw Error('Unknown backup format.');
+ const key=await archiveKey(bytes.slice(7,23));
+ let rows;
+ try{
+  const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(23,35),additionalData:archiveMagic},key,bytes.slice(35));
+  rows=JSON.parse(new TextDecoder().decode(clear));
+  if(!Array.isArray(rows)||rows.length>500||!rows.every(r=>r&&typeof r.topic==='string'&&typeof r.content==='string'&&typeof r.category==='string'&&typeof r.provenance==='string'&&Number.isFinite(Date.parse(r.expiresAt))))throw Error();
+ }catch{throw Error('Incorrect password or damaged backup.')}
+ if(!el('memory').open)return;
+ el('dismiss').hidden=false;
+ const live=rows.filter(r=>Date.parse(r.expiresAt)>Date.now());
+ el('restorable').textContent=live.length+' active entries. Review before saving. Expired entries are hidden.';
+ for(const r of live){
+  const item=card('restorable',r.topic,r.content+'\n'+r.provenance+' · '+r.category);
+  const button=document.createElement('button');
+  button.textContent='Review draft';
+  button.onclick=()=>{
+   if(Date.parse(r.expiresAt)<=Date.now()){item.remove();return}
+   resetMemory();
+   el('category').value=r.category;
+   el('source').value=r.provenance;
+   el('topic').value=r.topic;
+   el('detail').value=r.content;
+   el('days').value=Math.max(1,Math.min(365,Math.ceil((Date.parse(r.expiresAt)-Date.now())/86400000)));
+   dismissArchive();
+   el('detail').focus();
+  };
+  item.append(document.createElement('br'),button);
+ }
+});

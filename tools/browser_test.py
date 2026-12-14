@@ -57,6 +57,30 @@ with sync_playwright() as p:
   with page.expect_download() as download:
    page.click('#exportMemory')
   assert 'Updated example' in download.value.path().read_text()
+  passphrase='synthetic backup phrase 2026'
+  page.fill('#archiveKey',passphrase)
+  with page.expect_download() as vault:
+   page.click('#encrypt')
+  archive=vault.value.path()
+  assert b'Updated example' not in archive.read_bytes()
+  damaged=bytearray(archive.read_bytes())
+  damaged[-1]^=1
+  page.set_input_files('#archiveFile',dict(name='damaged.aurex',mimeType='application/octet-stream',buffer=bytes(damaged)))
+  page.fill('#archiveKey',passphrase)
+  page.click('#decrypt')
+  page.wait_for_selector('#status:has-text("damaged backup")')
+  assert not page.locator('#restorable article').count()
+  page.set_input_files('#archiveFile',archive)
+  page.fill('#archiveKey','incorrect synthetic password')
+  page.click('#decrypt')
+  page.wait_for_selector('#status:has-text("Incorrect password")')
+  page.fill('#archiveKey',passphrase)
+  page.click('#decrypt')
+  page.wait_for_selector('#restorable article:has-text("Updated example")')
+  page.click('#restorable button')
+  assert page.input_value('#detail')=='Updated example'
+  assert not page.is_checked('#consent') and not page.input_value('#archiveKey')
+  page.click('#resetMemory')
   page.once('dialog',lambda d:d.accept())
   page.click('#entries button:has-text("Forget")')
   page.wait_for_selector('#entries article',state='detached')

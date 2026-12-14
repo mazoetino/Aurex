@@ -14,3 +14,16 @@ test('proposals use observed task outcomes without trusting payloads or inferrin
  assert.ok(!JSON.stringify(result).includes('send money'));
  assert.equal(review([],[decision,outcome]).gaps.length,0);
 });
+
+import {rank} from '../src/knowledge.js';
+test('local recall finds related business vocabulary without upgrading assumptions',()=>{
+ const row={id:'a',revision:'r',ownerId:'x',category:'business',createdAt:new Date(),updatedAt:new Date(),expiresAt:new Date(),topic:'stock',content:'soap',provenance:'assumption'};
+ const exact={...row,id:'b',topic:'inventory',provenance:'owner'};
+ const rows=[row,exact];
+ const matches=rank(rows,'Inventory');
+ assert.deepEqual(matches.map(r=>r.id),['b','a']);
+ assert.equal(matches[1].provenance,'assumption');
+ assert.deepEqual(rank(rows,'??'),[]);
+ assert.equal(rank(rows,'').length,2);
+ assert.deepEqual(rank(rows,'sourcing'),[]);
+});

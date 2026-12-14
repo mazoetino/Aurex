@@ -26,7 +26,12 @@
 <summary>My memory</summary>
 <p>Choose what AUREX remembers. Keep secrets and sensitive details out. Working memory lasts one day.</p>
 <form id="findMemory"><label>Search your entries<input id="query" maxlength="160"></label><button>Search</button></form>
-<button id="exportMemory">Export all entries</button>
+<section id="archive"><h3>Encrypted backup</h3><p>Use a unique password from your password manager. Keep it separate from the file. AUREX cannot recover a lost password.</p>
+<label>Backup password<input id="archiveKey" autocomplete="new-password" type="password" minlength="16" maxlength="256"></label>
+<button id="encrypt">Download encrypted backup</button>
+<label>Open a backup<input type="file" id="archiveFile" accept=".aurex"></label><button id="decrypt">Preview locally</button>
+<button id="dismiss" hidden>Close preview</button><div id="restorable"></div></section>
+<button id="exportMemory">Export unencrypted JSON</button>
 <button id="review">Review outcomes</button><div id="journal" aria-live="polite"></div>
 <div id="entries"></div>
 <form id="saveMemory">

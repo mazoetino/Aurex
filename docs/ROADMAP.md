@@ -44,3 +44,9 @@ The restore drill now includes a synthetic knowledge row and migration history. 
 On 14 December 2026 the owner accepted delayed work on the free Render service. No periodic keep-alive traffic or billing changes. c365b93 passed 49237529082 including one real public connectivity indicator retrieval from CI. eee2032 was withheld after runtime audits found high severity issues. 47cdb61 upgraded Drizzle and Zod. 74de453 passed CI 49239346376 with 36 application tests, two Concord fixture tests, clean runtime audits, Chromium at two widths, isolated encrypted recovery, container restart with a delayed task, companion expiry and duplicate suppression. Render reported 74de453 live with workspace startup checks passed.
 
 Run tools/ops/hosted-smoke.mjs manually after a deployment or dispatch CI to check the hosted service without any credentials. A passing result verifies only public readiness and denial boundaries. Full acceptance still requires authenticated hardware testing, owner-controlled signing keys, backup custody and a separate operational recovery rehearsal. Keep the preview designation until those and the remaining feature gates pass.
+
+## Native and recovery checks
+
+- Offline speech job 49243050302 passed real Piper, FFmpeg and whisper.cpp with a synthetic phrase at a92de12. Physical microphones and speakers remain unverified.
+- Native run 49243244288 passed Windows silent installation and Android debug and release builds at 08f0503. The Android signer check passed with a disposable identity and rejected an unexpected signer. Owner signing and physical device acceptance remain open.
+- CI 49243244412 passed the isolated encrypted recovery drill including moved archives, incorrect keys, corrupted archives and refusal to overwrite. Owner backup custody and an operational restore remain open.

@@ -8,3 +8,11 @@ Open My memory after owner unlock on a migrated workspace. Select a category and
 The owner can hold up to 500 active topics with 1–365 days of retention. Working entries last one day. Duplicate saves keep their existing expiry. Corrections require the current revision and reset retention. Search matches words and favors owner claims among equal matches. It does not claim verification or semantic equivalence. Expired entries are excluded and removed on the next valid search or edit.
 
 Review outcomes compares recent task statuses and highlights repeated failures, decision topics with no matching owner-provided outcome and research entries older than 30 days. Record outcomes using the same topic as the corresponding decision. Suggestions cannot grant privileges or execute actions.
+
+## Encrypted personal backup
+
+In My memory enter a new password of at least 16 characters from a password manager and choose Download encrypted backup. The browser encrypts active memory entries locally with AES-256-GCM, a random salt and nonce, and PBKDF2-SHA256 with 600,000 iterations. Keep the password and the .aurex file separately. Loss of the password cannot be reversed.
+
+Open the file with Preview locally and check a known entry. Review draft copies an active item into the form. Inspect provenance, content and retention before consenting. The form rounds remaining days up to a whole day. Saving is explicit. The preview hides expired entries. Backups remain independent copies until you remove them. No conversations, task history, device credentials or full database are included. JSON export remains unencrypted.
+
+Search now matches selected related terms such as inventory and stock. Exact topic matches receive more weight than related vocabulary. Provenance remains unchanged.

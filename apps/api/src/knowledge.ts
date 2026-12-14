@@ -8,19 +8,36 @@ import {knowledge,auditEvents} from './db/schema.js';
 const category=z.enum(['personal','business','semantic','episodic','procedural','conversation','research','decision','outcome','working']);
 const text=(max:number)=>z.string().trim().min(1).max(max).refine(v=>!/(?:password|api[_ -]?key|secret|bearer|private key|postgres(?:ql)?:\/\/)/i.test(v));
 const entry=z.object({
- category,topic:text(90).transform(v=>v.normalize('NFKC').toLowerCase().replace(/\s+/g,' ')),
+ category,topic:text(90).transform(v=>v.normalize('NFKC').toLowerCase().replace(/\s+/g,' ')).pipe(text(90)),
  content:text(1000),provenance:z.enum(['owner','observation','assumption','outdated']),
  days:z.number().int().min(1).max(365),consent:z.literal(true)
 }).strict();
 const version=z.object({id:z.string().uuid(),revision:z.string().uuid()}).strict();
 const weight:Record<string,number>={owner:4,observation:2,assumption:1,outdated:0};
-const tokens=(s:string)=>new Set(s.toLowerCase().match(/[\p{L}\p{N}]+/gu));
+const concepts=new Map<string,string>();
+for(const group of [
+ ['supplier','suppliers','vendor','vendors','sourcing','procurement'],
+ ['stock','inventory','stockroom'],['clients','customer','customers','client'],
+ ['expenses','expense','costs','cost'],['prices','price','pricing'],
+ ['delivery','shipping','deliveries'],['goals','goal','objective','objectives'],
+ ['preferences','preference','preferred'],['income','earnings'],['sales','sale']
+])for(const token of group)concepts.set(token,group[0]);
+const tokens=(s:string)=>new Set(s.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu));
+const concept=(term:string)=>concepts.get(term)??term;
 export function rank(rows:(typeof knowledge.$inferSelect)[],query:string){
  const terms=tokens(query);
+ if(!terms.size&&query.trim())return [];
  return rows.map(row=>{
+  const topic=tokens(row.topic);
   const words=tokens(row.topic+' '+row.content);
-  const hits=[...terms].filter(t=>words.has(t)).length;
-  return {...row,relevance:hits*10+(weight[row.provenance]??0)};
+  const related=new Set([...words].map(concept));
+  let score=0;
+  for(const term of terms){
+   if(topic.has(term))score+=24;
+   else if(words.has(term))score+=16;
+   else if(related.has(concept(term)))score+=10;
+  }
+  return {...row,relevance:score+(weight[row.provenance]??0)};
  }).filter(x=>!terms.size||x.relevance>=10)
  .sort((a,b)=>b.relevance-a.relevance||b.updatedAt.getTime()-a.updatedAt.getTime());
 }
