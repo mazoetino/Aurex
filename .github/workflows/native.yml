@@ -2,7 +2,7 @@ name: Native previews
 on:
   workflow_dispatch:
   push:
-    paths: ['clients/android/**','clients/windows/**','.github/workflows/native.yml']
+    paths: ['tools/release/**','clients/android/**','clients/windows/**','.github/workflows/native.yml']
 permissions:
   contents: read
 jobs:
@@ -20,10 +20,30 @@ jobs:
           npx --yes @tauri-apps/cli@2 icon ../web/icon.svg
           if ($LASTEXITCODE) { exit 1 }
           npx --yes @tauri-apps/cli@2 build --bundles nsis
+      - name: Verify installer integrity and exercise silent install in disposable Windows runner
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $file=Get-ChildItem clients/windows/src-tauri/target/release/bundle/nsis/*.exe
+          if (@($file).Count -ne 1) { throw 'Expected one installer' }
+          $hash=(Get-FileHash $file.FullName).Hash
+          "$hash  $($file.Name)" | Set-Content -Encoding ascii ($file.DirectoryName+'\SHA256SUMS')
+          $rejected=$false
+          try {
+            & .\tools\release\Sign-Windows.ps1 -Installer $file.FullName -ExpectedHash ('0'*64) -Thumbprint ('0'*40) -Destination "$env:RUNNER_TEMP\invalid.exe"
+          } catch {
+            if ($_.Exception.Message -eq 'Unexpected installer hash') { $rejected=$true } else { throw }
+          }
+          if (!$rejected) { throw 'Unexpected hash accepted' }
+          $target="$env:RUNNER_TEMP\AurexSmoke"
+          $process=Start-Process $file.FullName -ArgumentList "/S /D=$target" -Wait -PassThru
+          if ($process.ExitCode -ne 0 -or !(Get-ChildItem "$target\*.exe" | Where-Object { $_.Name -notmatch 'uninstall' })) { throw 'Installation check failed' }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-preview
-          path: clients/windows/src-tauri/target/release/bundle/nsis/*.exe
+          path: |
+            clients/windows/src-tauri/target/release/bundle/nsis/*.exe
+            clients/windows/src-tauri/target/release/bundle/nsis/SHA256SUMS
           if-no-files-found: error
   android:
     runs-on: ubuntu-24.04
@@ -39,10 +59,22 @@ jobs:
           gradle-version: '8.9'
       - working-directory: clients/android
         run: |
-          gradle --no-daemon assembleDebug lintDebug
+          gradle --no-daemon assembleDebug lintDebug assembleRelease lintRelease
           "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: android-preview
           path: clients/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Test Android release signing and reject unexpected certificates
+        run: |
+          export PATH="$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"):$PATH"
+          bash tools/release/android-drill.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-unsigned-for-owner-signing
+          path: |
+            clients/android/app/build/outputs/apk/release/app-release-unsigned.apk
+            clients/android/app/build/outputs/apk/release/SHA256SUMS
           if-no-files-found: error
