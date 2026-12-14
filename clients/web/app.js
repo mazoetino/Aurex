@@ -1,16 +1,33 @@
 const el=id=>document.getElementById(id);
 let token='',busy=false,commandsOnly=true,externalChat=false;
 el('lock').onclick=()=>{el('login').reset();location.replace('/')};
+let usageVersion=0;
+async function showUsage(){
+ if(!externalChat)return;
+ const version=++usageVersion;
+ let label;
+ try{
+  const {used,limit,resetAt}=await api('usage');
+  label=Math.max(0,limit-used)+' of '+limit+' cloud attempts left · resets '+new Date(resetAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+ }catch{label='Cloud usage unavailable'}
+ if(version!==usageVersion)return;
+ for(const id of ['remaining','liveRemaining']){
+  el(id).hidden=false;
+  el(id).textContent=label;
+ }
+}
+class DailyLimit extends Error {}
 async function api(path,body,method){
  const res=await fetch('/api/v1/'+path,{
   method:method||(body?'POST':'GET'),redirect:'error',cache:'no-store',
   headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},
   body:JSON.stringify(body),signal:AbortSignal.timeout(120000)
  });
+ if(['live','chat','advice/send'].includes(path))void showUsage();
  if(path==='live'&&res.status===422)throw Error('Use a full sentence without passwords or codes.');
  if((path==='live'||path==='chat')&&res.status===429){
   const info=await res.json().catch(()=>null);
-  if(info?.resetAt)throw Error('Daily AI limit reached. Resets '+new Date(info.resetAt).toLocaleString()+'. Built-in commands still work.');
+  if(info?.resetAt)throw new DailyLimit('Daily AI limit reached. Resets '+new Date(info.resetAt).toLocaleString()+'. Built-in commands still work.');
  }
  if(path==='chat'&&res.status===503)throw Error('AI temporarily unavailable. Try again or use built-in commands.');
  if(!res.ok)throw Error(({401:'Invalid owner token.',409:'The entry changed or already exists. Search and review before editing.',404:'Feature unavailable or item missing.',429:'Busy. Try again shortly.',503:'Check owner and provider configuration.'})[res.status]||'Request failed ('+res.status+').');
@@ -54,6 +71,7 @@ bind('login',async()=>{
  const capabilities=await api('capabilities');
  externalChat=capabilities.cloud==='conversation';
  if(externalChat){
+  void showUsage();
   el('externalState').textContent='Gemini with Groq fallback. Only the message you send is shared. Never enter passwords. Use installed browser AI for private questions.';
   el('cloudNotice').hidden=false;
  }
@@ -170,8 +188,14 @@ bind('send',async()=>{
    await browserReply(message);
    return;
   }else if(externalChat){
-   const {reply}=await api('chat',{message});
-   localReply(message,reply,'AI chat');
+   try{
+    const {reply}=await api('chat',{message});
+    localReply(message,reply,'AI chat');
+   }catch(error){
+    if(!(error instanceof DailyLimit))throw error;
+    try{await browserReply(message)}catch{throw error}
+    return 'Cloud limit reached. Answered privately on this device.';
+   }
    return;
   }else return 'No AI provider active. Try “my tasks”, “calculate 8 times 4” or enable installed browser AI in Settings.';
  }
@@ -710,13 +734,14 @@ function localReply(input,answer,source='on device'){
  el('quiet').onclick=endVoice;
  if(!sensitive&&el('aloud').checked&&!document.hidden)say(answer);
 }
-async function browserReply(input){
+async function browserReply(input,display=true){
  try{
   if(!window.LanguageModel||await LanguageModel.availability()!=='available')throw Error();
   deviceModel??=await LanguageModel.create({initialPrompts:[{role:'system',content:'You are AUREX. Speak warmly and naturally, like a thoughtful friend. Answer concisely. You have no tools, private records or permissions. Never claim to have performed an action.'}]});
   const answer=await deviceModel.prompt(input,{signal:AbortSignal.timeout(60000)});
   if(!answer?.trim())throw Error();
-  localReply(input,answer,'Private AI');
+  if(display)localReply(input,answer,'Private AI');
+  return answer;
  }catch{
   clearModel();
   throw Error('Browser AI unavailable. Check for an installed device model or use built-in commands.');
@@ -902,7 +927,7 @@ bind('adviceSend',async()=>{
 });
 
 const live=el('live'),selfView=el('selfView'),liveButton=el('liveStart');
-let liveActive=false,liveEpoch=0,camEpoch=0,liveTimeout;
+let liveActive=false,liveEpoch=0,camEpoch=0;
 const orbHome=orb.parentNode;
 function pauseLive(label){
  liveActive=false;
@@ -921,9 +946,10 @@ function stopSelf(){
 }
 function closeLive(){
  if(!live.open)return;
- clearTimeout(liveTimeout);
+
  pauseLive('Ready');
  liveHistory.length=0;
+ clearModel();
  discardFrame();
  el('handsFree').checked=false;
  stopSelf();
@@ -939,7 +965,7 @@ el('openLive').onclick=()=>{
  el('liveStage').append(orb);
  el('liveWords').textContent=el('welcome').textContent;
  liveButton.textContent='Start conversation';
- liveTimeout=setTimeout(closeLive,240000);
+ void showUsage();
 };
 live.oncancel=e=>{e.preventDefault();closeLive()};
 el('liveEnd').onclick=closeLive;
@@ -1008,7 +1034,20 @@ async function liveTurn(text){
    }
    liveSpeak(result.reply,id);
   }
- }catch(error){if(id===liveEpoch)pauseLive(error.message)}
+ }catch(error){
+  if(id!==liveEpoch)return;
+  if(error instanceof DailyLimit){
+   try{
+    const answer=await browserReply(text,false);
+    if(id===liveEpoch){
+     el('liveWords').textContent=answer;
+     pauseLive('Private AI · text only. Resume to speak.');
+    }
+    return;
+   }catch{}
+  }
+  if(id===liveEpoch)pauseLive(error.message);
+ }
 }
 const liveHistory=[];
 let interruption;

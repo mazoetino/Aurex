@@ -257,5 +257,9 @@ test('diagnostic attempts do not consume chat budget and chat returns a timed 42
  assert.equal(denied.statusCode,429);
  assert.ok(Number(denied.headers['retry-after'])>0);
  assert.match(denied.json().resetAt,/T00:00:00.000Z$/);
+ const usage=(await app.inject({url:'/api/v1/usage'})).json();
+ assert.equal(usage.used,1);
+ assert.equal(usage.suspended,true);
+ assert.equal(usage.resetAt,denied.json().resetAt);
  assert.equal(calls,1);
 });

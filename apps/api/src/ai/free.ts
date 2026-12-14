@@ -67,7 +67,7 @@ export function configuredAI(app:FastifyInstance,env:NodeJS.ProcessEnv,send=fetc
  const usage=(diagnostic=false)=>and(diagnostic?sql`${auditEvents.details}->>'check' IS NOT NULL`:sql`${auditEvents.details}->>'check' IS NULL`,eq(auditEvents.ownerId,ownerId),eq(auditEvents.action,'ai.reserved'),gte(auditEvents.createdAt,sql`date_trunc('day', now(), 'UTC')`));
  app.get('/api/v1/usage',async()=>{
   const [row]=await db.select({used:count()}).from(auditEvents).where(usage());
-  return {used:row.used,limit,suspended:row.used>=limit};
+  return {used:row.used,limit,suspended:row.used>=limit,resetAt:new Date((Math.floor(Date.now()/86400000)+1)*86400000).toISOString()};
  });
  const reserve=(provider:Provider,check?:string,diagnostic=!!check)=>db.transaction(async tx=>{
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${ownerId}))`);

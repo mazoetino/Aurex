@@ -78,7 +78,7 @@
 <div id="history"  aria-live="polite"></div>
 <div class="voice"><button id="openLive">Live</button><button id="listen">Tap to talk</button><button id="wake">Listen for “AUREX”</button> <label><input checked id="aloud" type="checkbox"> Speak replies · Piper</label> <button id="mute">Stop speech</button></div>
 <p id="hearing" role="status">Tap to talk. AUREX generates speech on its server. Try “What time is it?” or “Calculate six times seven”. Review drafts before sending. Recall searches your workspace.</p>
-<small id="cloudNotice" hidden>Gemini · Groq fallback — current message only. Never enter passwords or codes.</small><form id="send"><textarea rows="1" id="message" placeholder="Ask AUREX…" required maxlength="4000" aria-label="Message"></textarea><button>Send</button></form>
+<small id="remaining" hidden></small><small id="cloudNotice" hidden>Gemini · Groq fallback — current message only. Never enter passwords or codes.</small><form id="send"><textarea rows="1" id="message" placeholder="Ask AUREX…" required maxlength="4000" aria-label="Message"></textarea><button>Send</button></form>
 <button id="read" hidden>Read last reply</button> <button id="quiet" hidden>Stop playback</button><details><summary>Voice message</summary><p>Recording stays on this device until you choose Process audio. When enabled, the server uses local speech and reasoning models. Playback is synthetic. Voice messages are separate from chat history.</p>
 <button id="record">Record voice</button><p id="recording"></p>
 <input id="clip" type="file" accept="audio/webm,audio/wav,audio/mpeg,audio/mp4" capture>
@@ -94,7 +94,7 @@
 <div id="list"></div></section></section></main><dialog id="live" aria-label="AUREX Live">
 <div id="liveStage"></div>
 <video id="selfView" muted autoplay playsinline hidden></video>
-<small id="liveState" role="status">Ready</small>
+<small id="liveRemaining" hidden></small><small id="liveState" role="status">Ready</small>
 <h2 id="liveWords"></h2>
 <p id="liveInfo">Start to speak hands-free. Gemini or Groq receives your question and up to three recent AI exchanges. AUREX generates speech. Never speak passwords. Only a photo you approve leaves the device.</p>
 <label><input type="checkbox" id="handsFree"> Listen for “AUREX stop” during replies</label>

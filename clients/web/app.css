@@ -111,3 +111,4 @@ body.listening:after{content:"● Microphone on";position:fixed;left:12px;top:12
 #selfView{width:100px;aspect-ratio:3/4;position:absolute;right:14px;top:14px;border-radius:16px;object-fit:cover;transform:scaleX(-1)}
 #liveStage .aurex-orb{width:min(24vh,48vw)}
 #liveFrame{width:100%;max-height:32vh;object-fit:contain}#live label{display:block;margin:12px auto}#live nav{margin-top:14px}#reviewFrame{background:#111b33;padding:12px;border-radius:16px}
+#remaining,#liveRemaining{display:block;color:#9fd8eb;font-size:.82rem;margin:6px 0}#remaining[hidden],#liveRemaining[hidden]{display:none}
