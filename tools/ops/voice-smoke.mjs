@@ -1,0 +1,13 @@
+import {localSpeech} from '../../apps/api/dist/voice/local.js';
+import {join} from 'node:path';
+import assert from 'node:assert/strict';
+const dir=process.env.RUNNER_TEMP;
+assert.ok(dir);
+const speech=localSpeech(join(dir,'whisper.bin'),join(dir,'voice.onnx'));
+const sample=await speech.synthesize('Good morning. Please open the calendar and check the weather forecast for tomorrow.','local');
+assert.equal(sample.audio.subarray(0,4).toString(),'RIFF');
+assert.ok(sample.audio.length>16000);
+const reply=await speech.transcribe(sample.audio,'audio/wav');
+const words=reply.toLowerCase();
+assert.ok(['morning','calendar','weather','tomorrow'].filter(w=>words.includes(w)).length>=3,'Synthetic phrase did not survive local transcription');
+console.log('Piper WAV synthesis, FFmpeg conversion and whisper.cpp transcription passed');
