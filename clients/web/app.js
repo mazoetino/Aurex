@@ -63,12 +63,14 @@ bind('login',async()=>{
  el('agentInfo').textContent=Object.keys(agents).length+' specialist roles. Auto selects a lead and optional reviewer based on the title and instructions.';
  el('agent').onchange=()=>{el('agentInfo').textContent=agents[el('agent').value]?.purpose||'Automatic routing by task and specialty.'};
  el('memory').hidden=!(await api('knowledge/status').catch(()=>({ready:false}))).ready;
+ el('recall').hidden=el('memory').hidden;
  if(!el('memory').hidden)await greet().catch(()=>{});
  el('desk').hidden=false;
  resetLock();
  el('login').hidden=true;
  updateBrief();
  panel(false);
+ paint();
 },'submit');
 function say(text){
  const synth=window.speechSynthesis;
@@ -103,10 +105,17 @@ async function historyView(){
  el('history').scrollTop=el('history').scrollHeight;
 }
 bind('thread',historyView,'change');
-bind('chat',()=>panel(false));
+bind('chat',()=>{panel(false);updateBrief()});
 bind('send',async()=>{
  let message=el('message').value.trim();
  if(!message)return 'Enter a message.';
+ const recall=message.trim().replace(/[?!.]+$/,'').match(/^(?:what do you remember about|recall|remembered facts about) (.{1,160})$/i);
+ if(recall&&!el('memory').hidden){
+  const items=await lookup(recall[1]);
+  const response=items.slice(0,5).map(r=>r.topic+' ('+r.provenance+', '+new Date(r.updatedAt).toLocaleDateString()+') · '+r.content).join('\n');
+  localReply(message,response||'No matching active memory.','Memory search');
+  return;
+ }
  if(commandsOnly&&!message.startsWith('/')){
   const response=interpret(message);
   if(response.reply){
@@ -391,6 +400,14 @@ async function greet(){
 for(const category of 'personal business working semantic episodic procedural research conversation decision outcome'.split(' ')){
  el('category').add(new Option(category,category));
 }
+function clearRecall(){
+ const items=el('history').querySelectorAll('[data-recall]');
+ if(!items.length)return;
+ items.forEach(item=>item.remove());
+ endVoice();
+ el('read').onclick=null;
+ el('read').hidden=el('quiet').hidden=true;
+}
 function resetMemory(){
  editing=null;
  el('saveMemory').reset();
@@ -427,6 +444,8 @@ async function listEntries(){
     await api('knowledge/forget',ref);
     if(editing?.id===row.id)resetMemory();
     item.remove();
+    clearRecall();
+    if(row.topic==='preferred greeting name')await greet();
    }catch(e){el('status').textContent=e.message;forget.disabled=false}
   };
   item.append(document.createElement('br'),edit,forget);
@@ -438,9 +457,11 @@ bind('saveMemory',async()=>{
  const body={...editing,category:el('category').value,topic:el('topic').value,content:el('detail').value,
   provenance:el('source').value,days:Number(el('days').value),consent:el('consent').checked};
  const result=await api('knowledge/'+(editing?'correct':'save'),body);
+ clearRecall();
  resetMemory();
  el('query').value='';
  await listEntries();
+ if(result.entry.topic==='preferred greeting name')await greet();
  return result.duplicate?'Already stored. Original expiry unchanged.':'Memory saved.';
 },'submit');
 bind('exportMemory',async()=>{
@@ -522,7 +543,15 @@ async function updateBrief(){
  try{
   const {tasks}=await api('tasks');
   const pending=tasks.filter(t=>t.status==='pending').length;
-  el('brief').textContent=tasks.length?'Last '+tasks.length+' tasks · '+pending+' pending · '+tasks.filter(t=>t.status==='running').length+' running':'What would you like to do today?';
+  const running=tasks.filter(t=>t.status==='running').length;
+  const failed=tasks.filter(t=>t.status==='failed').length;
+  const next=tasks.filter(t=>t.status==='pending'&&Date.parse(t.payload.runAt)>Date.now()).sort((a,b)=>Date.parse(a.payload.runAt)-Date.parse(b.payload.runAt))[0];
+  const summary=[];
+  if(pending)summary.push(pending+' pending');
+  if(running)summary.push(running+' running');
+  if(failed)summary.push(failed+' to review');
+  if(next)summary.push('Next scheduled '+new Date(next.payload.runAt).toLocaleString(undefined,{weekday:'short',hour:'2-digit',minute:'2-digit'}));
+  el('brief').textContent=summary.length?(tasks.length===100?'Recent tasks · ':'')+summary.join(' · '):'What would you like to do today?';
  }catch{el('brief').textContent='Task summary unavailable.'}
 }
 for(const d of document.querySelectorAll('aside details')){
@@ -595,9 +624,10 @@ function clearModel(){
 el('localChat').onchange=clearModel;
 window.addEventListener('pagehide',clearModel);
 el('thread').addEventListener('change',clearModel);
-function localReply(input,answer){
- card('history','You · on device',input);
- card('history','AUREX · on device',answer);
+function localReply(input,answer,source='on device'){
+ const question=card('history','You · '+source,input);
+ const reply=card('history','AUREX · '+source,answer);
+ if(source==='Memory search')question.dataset.recall=reply.dataset.recall='true';
  el('message').value='';
  el('history').scrollTop=el('history').scrollHeight;
  el('read').hidden=el('quiet').hidden=!window.speechSynthesis;
@@ -617,3 +647,8 @@ async function browserReply(input){
   throw Error('Browser AI unavailable. Check for an installed device model or use built-in commands.');
  }
 }
+el('toolsMenu').onclick=()=>{
+ const expanded=el('toolsMenu').getAttribute('aria-expanded')==='true';
+ el('toolsMenu').setAttribute('aria-expanded',String(!expanded));
+ if(expanded)for(const item of el('toolbox').querySelectorAll('details'))item.open=false;
+};

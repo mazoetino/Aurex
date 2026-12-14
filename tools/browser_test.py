@@ -16,6 +16,7 @@ with sync_playwright() as p:
   page.wait_for_selector('#brief:not(:empty)')
   page.screenshot(path=f'preview/desk-{width}.png',full_page=True)
   assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+  if width==390 and page.get_attribute('#toolsMenu','aria-expanded')=='false': page.click('#toolsMenu')
   page.click('#specialists summary')
   assert page.locator('#roles article').count()==24
   page.click('#specialists summary')
@@ -42,6 +43,10 @@ with sync_playwright() as p:
   page.check('#consent')
   page.click('#remember')
   page.wait_for_selector('#entries article:has-text("Example")')
+  page.wait_for_selector('#welcome:has-text("Example")')
+  page.fill('#message','Recall preferred greeting name')
+  page.click('#send button')
+  page.wait_for_selector('#history article:has-text("Example")')
   page.click('#entries button:has-text("Correct")')
   assert not page.is_checked('#consent')
   page.fill('#detail','Updated example')
@@ -78,6 +83,7 @@ with sync_playwright() as p:
    page.click('#send button')
    page.wait_for_selector('#history article:has-text("'+expected+'")')
   assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+  if width==390 and page.get_attribute('#toolsMenu','aria-expanded')=='false': page.click('#toolsMenu')
   page.evaluate("""()=>{
    window.spokenTexts=[];
    window.SpeechRecognition=class {

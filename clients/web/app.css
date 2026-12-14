@@ -87,3 +87,15 @@ body:has(#preview:not([hidden])):before{content:"● Camera on";position:fixed;r
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 body.listening:after{content:"● Microphone on";position:fixed;left:12px;top:12px;background:#073638;color:#aff;z-index:9;padding:8px 14px;border-radius:22px}
+#toolsMenu{display:none}
+@media(max-width:760px){
+ #toolsMenu{display:block;background:transparent;width:100%;font-size:14px;border:0;color:var(--aqua);min-height:36px;padding:6px}
+ #toolsMenu:after{content:" ＋"}#toolsMenu[aria-expanded=true]:after{content:" −"}
+ #toolsMenu[aria-expanded=false]+#toolbox{display:none}
+ #toolbox{width:100%}
+ .voice{display:grid;grid-template-columns:1fr 1fr;text-align:center;font-size:14px}
+ #wake{padding:8px}
+ #hearing{font-size:13px}
+ #quick{gap:4px}
+ #quick button{min-height:38px}
+}
