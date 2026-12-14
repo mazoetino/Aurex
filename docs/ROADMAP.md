@@ -17,3 +17,16 @@ Baseline 1d341d6 passed Actions 49159864885 and was deployed to Render. Windows 
 3. Verified context. Test authentication, idle lock, revocation and owner-only preferences before showing greetings. Add real orb states, notifications and accessible research, approvals and settings views.
 4. Android and Windows. Verify foreground local speech, interruptions, explicit wake mode, platform biometrics, visible camera and OCR adapters. Then test offline sync, boot restrictions, thermal limits, power and permission revocation on hardware. No covert capture or privileged provisioning.
 5. Release gates. Verify CI and dependency scans, installation, signing, rollback, cost caps, backup retention and isolated restores. Keep cloud reasoning synthetic only. Require organization consent for Concord and owner approval for sensitive operations.
+
+## Evidence ledger · 14 December 2026
+
+| Revision | Evidence | Remaining acceptance |
+| --- | --- | --- |
+| fdec11c | CI 49231069766 passed migration, ownership, restart, duplicate, expiry and revision checks | Dedicated hosted schema remains at migration 0001. Apply 0002 and narrowly scoped runtime privileges only after authorization. |
+| 4e484b7 | CI 49231343417 tested correction, export and deletion in Chromium. Private AI 49231343442 passed model and synthetic speech checks. 24 selectable roles share the same inference path. | Test real inputs only on local devices. No fingerprint or voice identification from a personal greeting. |
+| 289c2ed | CI 49231501313 passed. Windows packaging job 151456297860 and Android build, lint and debug signature job 151456297416 passed in 49231501219. | Physical authentication, pairing, interruption, offline voices, microphone and release signing remain open. |
+| bb0883b | CI 49231721124 passed scheduling order, duplicate submissions, prerequisite success and failure propagation. | No automatic repeat of unknown provider outcomes. Add policy-specific retry and approval handling. |
+| fa504c6 | CI 49231909119 passed review proposals and readiness gating. | Outcome review is computed on demand. It does not retrain models or autonomously collect owner activity. |
+| ab2f77b | Camera preview, local barcode detector adapter and orb state changes. See Actions 49232045177. | Simulated video and detector checks are separate from real optical performance. OCR, scene analysis and face enrollment remain open. |
+
+The restore drill now includes a synthetic knowledge row and migration history. Validate against the CI run for this revision. No production backup was downloaded.
