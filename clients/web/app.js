@@ -1,5 +1,5 @@
 const el=id=>document.getElementById(id);
-let token='',busy=false,commandsOnly=true;
+let token='',busy=false,commandsOnly=true,externalChat=false;
 el('lock').onclick=()=>{el('login').reset();location.replace('/')};
 async function api(path,body,method){
  const res=await fetch('/api/v1/'+path,{
@@ -46,15 +46,20 @@ bind('login',async()=>{
  const {conversations}=await api('conversations');
  const {agents}=await api('agents');
  const capabilities=await api('capabilities');
+ externalChat=capabilities.cloud==='conversation';
+ if(externalChat){
+  el('externalState').textContent='Gemini with Groq fallback. Only the message you send is shared. Never enter passwords. Use installed browser AI for private questions.';
+  el('cloudNotice').hidden=false;
+ }
  if(capabilities.cloud==='reviewed-topics'){
   el('adviceControls').hidden=false;
   el('externalState').textContent='Only the reviewed question is shared. Providers may retain it. No chat history or memory is included.';
  }
  playbackReady=!!capabilities.playback;
- try{el('localChat').checked=await window.LanguageModel?.availability()==='available'}catch{}
+ try{el('localChat').checked=!externalChat&&await window.LanguageModel?.availability()==='available'}catch{}
  commandsOnly=capabilities.reasoning==='commands';
- el('mode').textContent=[commandsOnly?'Built-in commands · AI chat off':'Local AI enabled',capabilities.executor?'Worker configured':'Queue only','Cloud chat off'].join('   /   ');
- el('message').placeholder=commandsOnly?'Try “my tasks” or “calculate 45 times 12”':'Ask AUREX…';
+ el('mode').textContent=[externalChat?'Gemini · Groq':commandsOnly?'Built-in commands · AI chat off':'Local AI enabled',capabilities.executor?'Worker configured':'Queue only',externalChat?'Single-message AI':'Cloud chat off'].join('   /   ');
+ el('message').placeholder=commandsOnly&&!externalChat?'Try “my tasks” or “calculate 45 times 12”':'Ask AUREX…';
  el('speak').hidden=!capabilities.voice;
  el('voiceStatus').textContent=capabilities.voice?'':'File processing is off. Use Tap to talk above.';
  el('workerStatus').textContent=!capabilities.executor?'Worker off. Tasks remain queued.':commandsOnly?'Use /calc or /margin as the task title for automatic calculations. Public indicator research also runs here. Other tasks stay queued.':'The worker processes calculations and local AI plans.';
@@ -141,7 +146,7 @@ bind('send',async()=>{
   localReply(message,response||'No matching active memory.','Memory search');
   return;
  }
- if(commandsOnly&&!message.startsWith('/')){
+ if((commandsOnly||externalChat)&&!message.startsWith('/')){
   const response=interpret(message);
   if(response.reply){
    localReply(message,response.reply);
@@ -150,6 +155,10 @@ bind('send',async()=>{
   if(response.draft.startsWith('/'))message=response.draft;
   else if(el('localChat').checked){
    await browserReply(message);
+   return;
+  }else if(externalChat){
+   const {reply}=await api('chat',{message});
+   localReply(message,reply,'AI chat');
    return;
   }else return 'No AI provider active. Try “my tasks”, “calculate 8 times 4” or enable installed browser AI in Settings.';
  }
@@ -656,7 +665,10 @@ function clearModel(){
  deviceModel?.destroy();
  deviceModel=undefined;
 }
-el('localChat').onchange=clearModel;
+el('localChat').onchange=()=>{
+ clearModel();
+ el('cloudNotice').hidden=!externalChat||el('localChat').checked;
+};
 window.addEventListener('pagehide',clearModel);
 el('thread').addEventListener('change',clearModel);
 function localReply(input,answer,source='on device'){

@@ -78,7 +78,7 @@
 <div id="history"  aria-live="polite"></div>
 <div class="voice"><button id="listen">Tap to talk</button><button id="wake">Listen for “AUREX”</button> <label><input checked id="aloud" type="checkbox"> Speak replies · Piper</label> <button id="mute">Stop speech</button></div>
 <p id="hearing" role="status">Tap to talk. AUREX generates speech on its server. Try “What time is it?” or “Calculate six times seven”. Review drafts before sending. Recall searches your workspace.</p>
-<form id="send"><textarea rows="1" id="message" placeholder="Ask AUREX…" required maxlength="4000" aria-label="Message"></textarea><button>Send</button></form>
+<small id="cloudNotice" hidden>Gemini · Groq fallback — current message only. Never enter passwords or codes.</small><form id="send"><textarea rows="1" id="message" placeholder="Ask AUREX…" required maxlength="4000" aria-label="Message"></textarea><button>Send</button></form>
 <button id="read" hidden>Read last reply</button> <button id="quiet" hidden>Stop playback</button><details><summary>Voice message</summary><p>Recording stays on this device until you choose Process audio. When enabled, the server uses local speech and reasoning models. Playback is synthetic. Voice messages are separate from chat history.</p>
 <button id="record">Record voice</button><p id="recording"></p>
 <input id="clip" type="file" accept="audio/webm,audio/wav,audio/mpeg,audio/mp4" capture>

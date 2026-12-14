@@ -44,3 +44,20 @@ test('owner review only, one-use consent, fixed prompt, bounded fallback and exp
  assert.deepEqual(sent,[question,question]);
  assert.deepEqual(attempts,['gemini','groq']);
 });
+
+import {conversation} from '../src/ai/conversation.js';
+test('cloud chat is opt-in and filters secrets before either provider receives text',async()=>{
+ const sent:string[]=[];
+ const provider={async respond(messages:readonly {content:string}[]){sent.push(messages[0].content);return 'response'}};
+ assert.equal(conversation(env,provider),undefined);
+ const config={...env,AUREX_CLOUD_CHAT_ENABLED:'true',AUREX_TOKEN:'private-example-value'};
+ assert.equal(conversation({...config,OPENROUTER_API_KEY:'other'},provider),undefined);
+ const chat=conversation(config,provider)!;
+ for(const text of ['my password is secret','p a s s w o r d = xyz','pass\u200bword is abc','ＰＡＳＳＷＯＲＤ here','here is private-example-value','my api key is hidden','enter 457889 now','pin 2026','Bearer abc','hunter2','use Tr0ub!eHere','https://x:y@test.invalid/path']){
+  assert.match(await chat.reply(text),/kept/);
+ }
+ assert.equal(sent.length,0);
+ assert.equal(await chat.reply('How can I improve my store in 2026?'),'response');
+ assert.equal(sent.length,1);
+ assert.ok(!sent[0].includes('private-example-value'));
+});

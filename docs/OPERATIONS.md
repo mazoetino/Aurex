@@ -122,3 +122,7 @@ Use only dedicated, verified free accounts without billing. Verify quotas and av
     AUREX_ADVICE_ENABLED=true
 
 Leave OpenRouter unset. Confirm /ready, unlock the web workspace, expand External AI, review a public question and allow one send. Check usage after each attempt, including fallback. A reservation counts even if the request fails. A single outstanding review expires after one minute or on replacement or restart. Responses are untrusted text with no tools or automatic memory writes. Free-form chat, voice, memory, private business content and companion tokens are excluded. Provider retention can apply. Set both enable flags false and redeploy to stop cloud requests. Rotate by replacing one key at a time, verifying with a public question and revoking the old key in the provider console.
+
+## Temporary conversational AI setting
+
+With reviewed providers configured, AUREX_CLOUD_CHAT_ENABLED=true enables ordinary single-message Gemini chat with Groq fallback on the hosted web and paired Android chat endpoint. Set it false and redeploy to disable. No automatic history, memory, device audio, notes or task attachments are sent to the providers. Replies can be spoken by AUREX Piper. Providers may retain submitted content. The server blocks common credential cues, code patterns and standalone strings. It cannot identify arbitrary unlabeled passwords reliably. Never enter passwords into conversation or dictation. Private browser mode keeps free-form questions on the device and fails closed if unavailable.
