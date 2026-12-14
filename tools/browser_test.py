@@ -102,6 +102,32 @@ with sync_playwright() as p:
   page.click('#send button')
   page.wait_for_selector('#history article:has-text("42")')
   assert page.evaluate("spokenTexts.at(-1).includes('42')")
+  page.click('#wake')
+  page.evaluate("listener.onresult({results:[[{transcript:'Background chatter'}]]})")
+  assert page.input_value('#message')=='' and page.evaluate('listener.continuous && !listener.stopped')
+  page.evaluate("listener.onresult({results:[[{transcript:'AUREX, my notes'}]]})")
+  assert page.input_value('#message')=='/notes' and page.evaluate('listener.stopped')
+  page.fill('#message','')
+  page.evaluate("""()=>{
+    window.LanguageModel={
+     availability:async()=> 'available',
+     create:async()=>({prompt:async text=>'Local response to '+text,destroy:()=>{window.destroyed=true}})
+    };
+  }""")
+  page.click('aside details:has(#localChat) summary')
+  page.check('#localChat')
+  page.fill('#message','synthetic question')
+  calls=[]
+  def check(req):
+   if '/api/' in req.url: calls.append(req.method)
+  page.on('request',check)
+  page.click('#send button')
+  page.wait_for_selector('#history article:has-text("Local response to synthetic question")')
+  page.remove_listener('request',check)
+  assert not calls
+  page.uncheck('#localChat')
+  assert page.evaluate('window.destroyed')
+  page.click('aside details:has(#localChat) summary')
   page.evaluate("()=>{window.SpeechRecognition=class {start(){window.unsafe=true}}}")
   page.click('#listen')
   page.wait_for_selector('#hearing:has-text("unavailable")')

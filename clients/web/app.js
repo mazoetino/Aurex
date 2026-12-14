@@ -48,7 +48,7 @@ bind('login',async()=>{
  const capabilities=await api('capabilities');
  commandsOnly=capabilities.reasoning==='commands';
  el('mode').textContent=[commandsOnly?'Built-in commands · AI chat off':'Local AI enabled',capabilities.executor?'Worker configured':'Queue only','Cloud chat off'].join('   /   ');
- el('message').placeholder=commandsOnly?'Try /help or /calc 45 * 12':'Ask AUREX…';
+ el('message').placeholder=commandsOnly?'Try “my tasks” or “calculate 45 times 12”':'Ask AUREX…';
  el('speak').hidden=!capabilities.voice;
  el('voiceStatus').textContent=capabilities.voice?'':'File processing is off. Use Tap to talk above.';
  el('workerStatus').textContent=!capabilities.executor?'Worker off. Tasks remain queued.':commandsOnly?'Use /calc or /margin as the task title for automatic calculations. Other tasks stay queued.':'The worker processes calculations and local AI plans.';
@@ -105,9 +105,20 @@ async function historyView(){
 bind('thread',historyView,'change');
 bind('chat',()=>panel(false));
 bind('send',async()=>{
- const message=el('message').value.trim();
+ let message=el('message').value.trim();
  if(!message)return 'Enter a message.';
- if(commandsOnly&&!message.startsWith('/'))return 'No local AI provider configured. Use /help for available commands.';
+ if(commandsOnly&&!message.startsWith('/')){
+  const response=interpret(message);
+  if(response.reply){
+   localReply(message,response.reply);
+   return;
+  }
+  if(response.draft.startsWith('/'))message=response.draft;
+  else if(el('localChat').checked){
+   await browserReply(message);
+   return;
+  }else return 'No AI provider active. Try “my tasks”, “calculate 8 times 4” or enable installed browser AI in Settings.';
+ }
  if(!el('thread').value){
   const {conversation:c}=await api('conversations',{title:message.slice(0,80)});
   el('thread').add(new Option(c.title,c.id,false,true));
@@ -247,6 +258,9 @@ const hearing=el('hearing'),listen=el('listen');
 window.speechSynthesis?.getVoices();
 let session,timer;
 function endVoice(){
+ voiceRequest++;
+ el('wake').textContent='Listen for “AUREX”';
+ document.body.classList.remove('listening');
  setOrb('standby');
  window.speechSynthesis?.cancel();
  const previous=session;
@@ -261,18 +275,16 @@ function endVoice(){
 el('mute').onclick=endVoice;
 window.addEventListener('pagehide',endVoice);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)endVoice()});
-function hear(input){
+function interpret(input){
  const text=input.trim().replace(/[.?!]+$/,'');
  const words=text.toLowerCase().replace(/^aurex[, ]+/, '');
  let reply;
  if(/^(what time is it|time)$/.test(words))reply='It is '+new Date().toLocaleTimeString('en',{hour:'numeric',minute:'2-digit'});
  if(/^(hello|hi|hey)( aurex)?$/.test(words))reply='Hello. How can I help?';
  if(/^(what is the date|date)$/.test(words))reply=new Date().toLocaleDateString('en',{dateStyle:'full'});
- if(reply){
-  hearing.textContent=reply;
-  if(el('aloud').checked)say(reply);
-  return;
- }
+ if(/^(what can you do|how can you help me)$/.test(words))reply='I can calculate a margin, list your tasks or save a note. Try “calculate 6 times 7”.';
+ if(/^(thank you|thanks)$/.test(words))reply='You’re welcome.';
+ if(reply)return {reply};
  const commands=new Map([['my tasks','/tasks'],['my notes','/notes'],['help','/help']]);
  const note=text.match(/^(?:save a note|note)\s+(.+)$/i);
  const calc=words.match(/^(?:calculate|what is) (.+)$/);
@@ -283,15 +295,29 @@ function hear(input){
    .replace(/times|multiplied by|×|\bx\b/g,'*').replace(/plus/g,'+').replace(/minus/g,'-').replace(/divided by|÷/g,'/');
   if(/^[\d .+*/()-]+$/.test(expr))draft='/calc '+expr;
  }
+ return {draft};
+}
+function hear(input){
+ const {draft,reply}=interpret(input);
+ if(reply){
+  hearing.textContent=reply;
+  if(el('aloud').checked)say(reply);
+  return;
+ }
  const field=el('message');
  field.value=[field.value,draft].filter(Boolean).join(' ');
  hearing.textContent='Review the text. Send stores it in your workspace.';
  field.focus();
 }
-listen.onclick=async()=>{
+let voiceRequest=0;
+listen.onclick=()=>startListening(false);
+el('wake').onclick=()=>startListening(true);
+async function startListening(wake){
+
  if(session){endVoice();return}
  if(recorder?.state==='recording'){hearing.textContent='Stop recording first.';return}
  endVoice();
+ const request=voiceRequest;
  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
  const unavailable='Offline English recognition unavailable. Use a browser with on-device speech or type your command.';
  listen.disabled=true;
@@ -301,6 +327,7 @@ listen.onclick=async()=>{
   }
   const options={langs:['en-US'],processLocally:true};
   const state=await Recognition.available(options);
+  if(request!==voiceRequest)return;
   if(state==='downloadable'&&Recognition.install){
    if(confirm('Download the English speech pack to this device?')){
     hearing.textContent='Installing speech pack…';
@@ -315,10 +342,17 @@ listen.onclick=async()=>{
   r.lang='en-US';
   r.processLocally=true;
   if(r.processLocally!==true)throw Error();
+  r.continuous=wake;
   r.onresult=e=>{
    if(session!==r)return;
+   const result=e.results[e.resultIndex??0];
+   if(!result||result.isFinal===false)return;
+   const input=result[0].transcript.trim();
+   if(wake&&!/^aurex(?:[,.!? ]|$)/i.test(input))return;
+   const phrase=wake?input.replace(/^aurex[,.!? ]*/i,''):input;
    endVoice();
-   hear(e.results[0][0].transcript);
+   if(!phrase){hearing.textContent='Say AUREX and your request together.';return}
+   hear(phrase);
   };
   r.onerror=e=>{
    if(session!==r)return;
@@ -329,8 +363,10 @@ listen.onclick=async()=>{
   session=r;
   setOrb('listening');
   listen.textContent='Cancel listening';
-  hearing.textContent='Listening for one phrase…';
-  timer=setTimeout(endVoice,20000);
+  document.body.classList.add('listening');
+  if(wake)el('wake').textContent='Stop wake mode';
+  hearing.textContent=wake?'Microphone on for up to 2 minutes. Say “AUREX, what time is it?”':'Listening for one phrase…';
+  timer=setTimeout(endVoice,wake?120000:20000);
   r.start();
  }catch{endVoice();hearing.textContent=unavailable}
  finally{listen.disabled=false}
@@ -550,3 +586,34 @@ function paint(){
 }
 paint();
 setInterval(paint,navigator.hardwareConcurrency<=4?160:90);
+
+let deviceModel;
+function clearModel(){
+ deviceModel?.destroy();
+ deviceModel=undefined;
+}
+el('localChat').onchange=clearModel;
+window.addEventListener('pagehide',clearModel);
+el('thread').addEventListener('change',clearModel);
+function localReply(input,answer){
+ card('history','You · on device',input);
+ card('history','AUREX · on device',answer);
+ el('message').value='';
+ el('history').scrollTop=el('history').scrollHeight;
+ el('read').hidden=el('quiet').hidden=!window.speechSynthesis;
+ el('read').onclick=()=>say(answer);
+ el('quiet').onclick=endVoice;
+ if(el('aloud').checked&&!document.hidden)say(answer);
+}
+async function browserReply(input){
+ try{
+  if(!window.LanguageModel||await LanguageModel.availability()!=='available')throw Error();
+  deviceModel??=await LanguageModel.create({initialPrompts:[{role:'system',content:'You are AUREX. Answer concisely. You have no tools, private records or permissions. Never claim to have performed an action.'}]});
+  const answer=await deviceModel.prompt(input,{signal:AbortSignal.timeout(60000)});
+  if(!answer?.trim())throw Error();
+  localReply(input,answer);
+ }catch{
+  clearModel();
+  throw Error('Browser AI unavailable. Check for an installed device model or use built-in commands.');
+ }
+}

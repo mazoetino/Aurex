@@ -86,3 +86,4 @@ body:has(#preview:not([hidden])):before{content:"● Camera on";position:fixed;r
  .voice{gap:9px}#listen{padding-inline:14px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+body.listening:after{content:"● Microphone on";position:fixed;left:12px;top:12px;background:#073638;color:#aff;z-index:9;padding:8px 14px;border-radius:22px}
