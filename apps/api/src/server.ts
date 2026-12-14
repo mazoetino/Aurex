@@ -1,3 +1,4 @@
+import {registerPlayback} from './voice/playback.js';
 import {registerOperations,workspaceProbe} from './operations.js';
 import {verifyWorkspace} from './startup.js';
 import {localReasoning} from './ai/local.js';
@@ -20,6 +21,7 @@ const app=Fastify({logger:true,disableRequestLogging:true});
 registerOperations(app,workspaceProbe(app,process.env.DATABASE_URL,process.env.AUREX_OWNER_ID));
 registerClient(app);
 registerAccess(app,process.env.AUREX_TOKEN);
+if(process.env.AUREX_PLAYBACK_MODEL)registerPlayback(app,localSpeech('',process.env.AUREX_PLAYBACK_MODEL));
 app.get('/health',async()=>({status:'ok',service:'aurex-api',stage:'preview'}));
 const ai=process.env.AUREX_LOCAL_MODEL ? localReasoning(process.env.AUREX_LOCAL_MODEL) : undefined;
 const cloud=configuredAI(app,process.env);
@@ -27,7 +29,7 @@ const providers=adviceProviders(process.env);
 if(cloud)registerSyntheticProbe(app,process.env,cloud);
 registerAdvice(app,cloud,providers);
 app.get('/api/v1/capabilities',async()=>({
- reasoning:ai?'local':'commands',voice:process.env.AUREX_VOICE_ENABLED==='true',
+ playback:!!process.env.AUREX_PLAYBACK_MODEL,reasoning:ai?'local':'commands',voice:process.env.AUREX_VOICE_ENABLED==='true',
  executor:process.env.AUREX_EXECUTOR_ENABLED==='true',cloud:providers.length?'reviewed-topics':cloud?'synthetic-only':'off'
 }));
 registerChat(app,process.env.AUREX_TOKEN,ai?{reply:message=>ai.respond([{role:'user',content:message}])}:undefined);

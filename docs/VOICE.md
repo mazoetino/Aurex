@@ -3,7 +3,7 @@ Server voice is opt-in with AUREX_VOICE_ENABLED=true. Check the local speech dep
 
 ## Hosted push to talk
 
-Unlock the workspace over HTTPS. Enable Speak replies and use Tap to talk for one English phrase at a time. Allow the microphone and install the en-US speech pack if prompted. The browser must support local recognition and have a local English playback voice. No cloud speech fallback runs. Use Stop speech to interrupt. Backgrounding the page ends recognition.
+Unlock the workspace over HTTPS. Speak replies starts enabled. Use Tap to talk for one English phrase at a time. Allow the microphone and install the en-US speech pack if prompted. The browser must support local recognition. Piper generates synthetic English speech inside the AUREX server for up to 450 characters of each spoken reply. Device AI and memory search answers require a separate confirmation for playback. No cloud speech fallback runs. Use Stop speech to interrupt. Backgrounding the page ends recognition.
 
 “What time is it?”, “Hello” and “Date” run on this device. “Calculate six times seven”, “My tasks”, “My notes”, “Note buy milk” and “Help” draft workspace commands. Review the text before Send. Sent text and replies persist in the hosted database. Voice message file upload is separate. The hosted commands mode does not provide general conversation.
 

@@ -99,3 +99,4 @@ body.listening:after{content:"● Microphone on";position:fixed;left:12px;top:12
  #quick{gap:4px}
  #quick button{min-height:38px}
 }
+#listen{background:#9feaff;color:#071624;font-weight:650;min-height:46px;padding-inline:1.3rem}

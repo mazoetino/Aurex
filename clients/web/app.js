@@ -50,6 +50,8 @@ bind('login',async()=>{
   el('adviceControls').hidden=false;
   el('externalState').textContent='Only the reviewed question is shared. Providers may retain it. No chat history or memory is included.';
  }
+ playbackReady=!!capabilities.playback;
+ try{el('localChat').checked=await window.LanguageModel?.availability()==='available'}catch{}
  commandsOnly=capabilities.reasoning==='commands';
  el('mode').textContent=[commandsOnly?'Built-in commands · AI chat off':'Local AI enabled',capabilities.executor?'Worker configured':'Queue only','Cloud chat off'].join('   /   ');
  el('message').placeholder=commandsOnly?'Try “my tasks” or “calculate 45 times 12”':'Ask AUREX…';
@@ -76,29 +78,43 @@ bind('login',async()=>{
  panel(false);
  paint();
 },'submit');
-function say(text){
- const synth=window.speechSynthesis;
- const voice=synth?.getVoices().find(v=>v.localService&&v.lang.startsWith('en'));
- if(!voice){hearing.textContent='Install a local English voice for spoken replies.';return}
- const utterance=new SpeechSynthesisUtterance(text.slice(0,2000));
- utterance.voice=voice;
- utterance.rate=Number(el('pace').value);
- utterance.onstart=()=>setOrb('speaking');
- utterance.onend=()=>{if(orb.dataset.state==='speaking')setOrb('standby')};
- utterance.onerror=e=>{if(orb.dataset.state==='speaking')setOrb('standby');if(!['interrupted','canceled'].includes(e.error))hearing.textContent='Playback failed. Check device speech settings.'};
- synth.cancel();
- synth.speak(utterance);
+let playing,rendering,playbackReady=false;
+function stopPlayback(){
+ rendering?.abort();
+ rendering=null;
+ if(playing){playing.pause();URL.revokeObjectURL(playing.src);playing=null}
+ if(orb.dataset.state==='speaking')setOrb('standby');
 }
+async function say(text){
+ stopPlayback();
+ if(document.hidden)return;
+ const request=rendering=new AbortController();
+ try{
+  const res=await fetch('/api/v1/playback',{method:'POST',redirect:'error',cache:'no-store',signal:request.signal,
+   headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({text:text.slice(0,450)})});
+  if(!res.ok||!res.headers.get('content-type')?.startsWith('audio/wav'))throw Error();
+  const blob=await res.blob();
+  if(request.signal.aborted||document.hidden)return;
+  const audio=playing=new Audio(URL.createObjectURL(blob));
+  audio.playbackRate=Number(el('pace').value);
+  audio.onended=()=>{if(audio===playing)stopPlayback()};
+  await audio.play();
+  if(playing===audio)setOrb('speaking');
+ }catch{
+  if(!request.signal.aborted){stopPlayback();hearing.textContent='Voice unavailable. Tap Read last reply to try again.'}
+ }
+}
+el('aloud').onchange=()=>{if(!el('aloud').checked)stopPlayback()};
 async function historyView(){
  const id=el('thread').value;
  el('history').replaceChildren();
  el('read').hidden=el('quiet').hidden=true;
- window.speechSynthesis?.cancel();
+ stopPlayback();
  if(!id)return;
  const {messages}=await api('conversations/'+id+'/messages');
  for(const m of messages)card('history',m.role,m.content);
  const last=messages.at(-1);
- const synth=window.speechSynthesis;
+ const synth=playbackReady;
  if(last&&synth&&['result','assistant'].includes(last.role)){
   el('read').hidden=el('quiet').hidden=false;
   el('read').onclick=()=>{
@@ -267,17 +283,17 @@ for(const button of el('quick').querySelectorAll('button')){
   el('message').focus();
  };
 }
-window.addEventListener('pagehide',()=>window.speechSynthesis?.cancel());
+
 
 const hearing=el('hearing'),listen=el('listen');
-window.speechSynthesis?.getVoices();
+
 let session,timer;
 function endVoice(){
  voiceRequest++;
  el('wake').textContent='Listen for “AUREX”';
  document.body.classList.remove('listening');
  setOrb('standby');
- window.speechSynthesis?.cancel();
+ stopPlayback();
  const previous=session;
  session=null;
  clearTimeout(timer);
@@ -296,7 +312,7 @@ function interpret(input){
  const words=text.toLowerCase().replace(/^aurex[, ]+/, '');
  let reply;
  if(/^(what time is it|time)$/.test(words))reply='It is '+new Date().toLocaleTimeString('en',{hour:'numeric',minute:'2-digit'});
- if(/^(hello|hi|hey)( aurex)?$/.test(words))reply='Hello. How can I help?';
+ if(/^(hello|hi|hey)( aurex)?$/.test(words))reply='Hi there! What can I help you with today?';
  if(/^(what is the date|date)$/.test(words))reply=new Date().toLocaleDateString('en',{dateStyle:'full'});
  if(/^(what can you do|how can you help me)$/.test(words))reply='I can calculate a margin, list your tasks or save a note. Try “calculate 6 times 7”.';
  if(/^(thank you|thanks)$/.test(words))reply='You’re welcome.';
@@ -322,7 +338,7 @@ function hear(input){
  }
  const field=el('message');
  field.value=[field.value,draft].filter(Boolean).join(' ');
- hearing.textContent='Review the text. Send stores it in your workspace.';
+ hearing.textContent='Review before sending. Workspace commands are saved.';
  field.focus();
 }
 let voiceRequest=0;
@@ -644,18 +660,19 @@ function localReply(input,answer,source='on device'){
  if(source==='Memory search')question.dataset.recall=reply.dataset.recall='true';
  el('message').value='';
  el('history').scrollTop=el('history').scrollHeight;
- el('read').hidden=el('quiet').hidden=!window.speechSynthesis;
- el('read').onclick=()=>say(answer);
+ el('read').hidden=el('quiet').hidden=!playbackReady;
+ const sensitive=source==='Memory search'||source==='Private AI';
+ el('read').onclick=()=>{if(!sensitive||confirm('Send up to 450 characters of this reply to your AUREX server for speech?'))say(answer)};
  el('quiet').onclick=endVoice;
- if(el('aloud').checked&&!document.hidden)say(answer);
+ if(!sensitive&&el('aloud').checked&&!document.hidden)say(answer);
 }
 async function browserReply(input){
  try{
   if(!window.LanguageModel||await LanguageModel.availability()!=='available')throw Error();
-  deviceModel??=await LanguageModel.create({initialPrompts:[{role:'system',content:'You are AUREX. Answer concisely. You have no tools, private records or permissions. Never claim to have performed an action.'}]});
+  deviceModel??=await LanguageModel.create({initialPrompts:[{role:'system',content:'You are AUREX. Speak warmly and naturally, like a thoughtful friend. Answer concisely. You have no tools, private records or permissions. Never claim to have performed an action.'}]});
   const answer=await deviceModel.prompt(input,{signal:AbortSignal.timeout(60000)});
   if(!answer?.trim())throw Error();
-  localReply(input,answer);
+  localReply(input,answer,'Private AI');
  }catch{
   clearModel();
   throw Error('Browser AI unavailable. Check for an installed device model or use built-in commands.');
@@ -777,9 +794,9 @@ bind('checkLocal',async()=>{
   }catch{return 'unavailable'}
  }
  const speech=supportsLocal?await status(()=>Recognition.available({langs:['en-US'],processLocally:true})):'unavailable';
- const voice=window.speechSynthesis?.getVoices().some(v=>v.localService&&v.lang.startsWith('en'));
+ const voice=playbackReady;
  const model=await status(()=>window.LanguageModel.availability());
- for(const [name,state] of [['Offline recognition',speech],['Local English playback',voice?'available':'unavailable'],['Browser AI',model],['Camera API',navigator.mediaDevices?.getUserMedia?'supported':'unavailable'],['Retail barcode API',window.BarcodeDetector?'supported':'unavailable']]){
+ for(const [name,state] of [['Offline recognition',speech],['AUREX Piper voice',voice?'available':'unavailable'],['Browser AI',model],['Camera API',navigator.mediaDevices?.getUserMedia?'supported':'unavailable'],['Retail barcode API',window.BarcodeDetector?'supported':'unavailable']]){
   card('capabilityResult',name,state);
  }
 });
@@ -787,8 +804,8 @@ let checkingMic=false;
 el('checkSpeaker').onclick=()=>{
  endVoice();
  checkingMic=false;
- el('checkResult').textContent='Listen for “Good morning”. If silent, check the device volume and offline voice.';
- say('Good morning. This is your local AUREX voice test.');
+ el('checkResult').textContent='Listen for “Good morning”. If silent, check the device volume and connection.';
+ say('Good morning. This is your AUREX. It’s good to hear from you.');
 };
 el('checkMic').onclick=async()=>{
  if(el('talk').hidden){
