@@ -9,6 +9,15 @@
 <section hidden id="desk">
 <p id="mode"></p>
 <nav><button id="chat">Conversations</button><button id="jobs">Tasks</button></nav>
+<details id="vision">
+<summary>Scan a product</summary>
+<p>Use a live camera preview to check a barcode on this device. AUREX closes the camera after one scan or 30 seconds. No photos are saved or uploaded.</p>
+<button id="camera">Open camera</button>
+<button id="scan" hidden>Read barcode</button>
+<button id="closeCamera" hidden>Close camera</button>
+<p id="cameraState" role="status"></p>
+<video hidden id="preview" muted playsinline></video>
+</details>
 <details id="memory">
 <summary>My memory</summary>
 <p>Choose what AUREX remembers. Keep secrets and sensitive details out. Working memory lasts one day.</p>

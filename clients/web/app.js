@@ -15,12 +15,13 @@ function bind(id,action,event='click'){
   e.preventDefault();
   if(busy)return;
   busy=true;
+ setOrb('working');
   el('status').textContent='Working…';
   const controls=document.querySelectorAll('button:not(#lock),select,textarea,input');
   controls.forEach(x=>x.disabled=true);
   try{el('status').textContent=(await action())||''}
-  catch(error){el('status').textContent=error.message}
-  finally{controls.forEach(x=>x.disabled=false);busy=false}
+  catch(error){setOrb('error');el('status').textContent=error.message}
+  finally{controls.forEach(x=>x.disabled=false);busy=false;if(orb.dataset.state==='working')setOrb(session?'listening':'standby')}
  });
 }
 function card(parent,title,text){
@@ -73,7 +74,9 @@ function say(text){
  if(!voice){hearing.textContent='Install a local English voice for spoken replies.';return}
  const utterance=new SpeechSynthesisUtterance(text.slice(0,2000));
  utterance.voice=voice;
- utterance.onerror=e=>{if(!['interrupted','canceled'].includes(e.error))hearing.textContent='Playback failed. Check device speech settings.'};
+ utterance.onstart=()=>setOrb('speaking');
+ utterance.onend=()=>{if(orb.dataset.state==='speaking')setOrb('standby')};
+ utterance.onerror=e=>{if(orb.dataset.state==='speaking')setOrb('standby');if(!['interrupted','canceled'].includes(e.error))hearing.textContent='Playback failed. Check device speech settings.'};
  synth.cancel();
  synth.speak(utterance);
 }
@@ -92,7 +95,7 @@ async function historyView(){
   el('read').onclick=()=>{
    say(last.content);
   };
-  el('quiet').onclick=()=>synth.cancel();
+  el('quiet').onclick=endVoice;
  }
  el('history').scrollTop=el('history').scrollHeight;
 }
@@ -241,6 +244,7 @@ const hearing=el('hearing'),listen=el('listen');
 window.speechSynthesis?.getVoices();
 let session,timer;
 function endVoice(){
+ setOrb('standby');
  window.speechSynthesis?.cancel();
  const previous=session;
  session=null;
@@ -320,6 +324,7 @@ listen.onclick=async()=>{
   };
   r.onend=()=>{if(session===r)endVoice()};
   session=r;
+  setOrb('listening');
   listen.textContent='Cancel listening';
   hearing.textContent='Listening for one phrase…';
   timer=setTimeout(endVoice,20000);
@@ -417,3 +422,59 @@ bind('review',async()=>{
  for(const item of [...gaps,...refresh])card('journal',item.topic,item.proposal);
  if(!proposals.length&&!gaps.length&&!refresh.length)el('journal').textContent='No completed tasks or memory gaps to review.';
 });
+
+let cameraSession=0,videoTimer;
+const preview=el('preview');
+function releaseCamera(message='Camera off.'){
+ cameraSession++;
+ clearTimeout(videoTimer);
+ preview.srcObject?.getTracks().forEach(track=>track.stop());
+ preview.srcObject=null;
+ preview.hidden=el('scan').hidden=el('closeCamera').hidden=true;
+ el('camera').hidden=false;
+ el('cameraState').textContent=message;
+}
+el('closeCamera').onclick=()=>releaseCamera();
+el('vision').ontoggle=()=>{if(!el('vision').open)releaseCamera()};
+window.addEventListener('pagehide',()=>releaseCamera());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseCamera()});
+el('camera').onclick=async()=>{
+ const id=++cameraSession;
+ el('camera').hidden=true;
+ el('closeCamera').hidden=false;
+ el('cameraState').textContent='Waiting for camera permission…';
+ videoTimer=setTimeout(()=>releaseCamera(),30000);
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:800}}});
+  if(id!==cameraSession||document.hidden||!el('vision').open){
+   stream.getTracks().forEach(t=>t.stop());
+   return;
+  }
+  preview.srcObject=stream;
+  preview.hidden=false;
+  stream.getVideoTracks()[0].onended=()=>{if(id===cameraSession)releaseCamera()};
+  el('cameraState').textContent='Camera on · live preview';
+  await preview.play();
+  if(id!==cameraSession)return;
+  if(window.BarcodeDetector)el('scan').hidden=false;
+  else el('cameraState').textContent='Camera on · this browser supports preview only.';
+ }catch{if(id===cameraSession)releaseCamera('Camera unavailable. Check site permissions.')}
+};
+el('scan').onclick=async()=>{
+ if(!preview.srcObject)return;
+ const id=cameraSession;
+ try{
+  const codes=await new BarcodeDetector().detect(preview);
+  if(id!==cameraSession)return;
+  const match=codes.find(c=>['ean_13','ean_8','upc_a','upc_e'].includes(c.format)&&/^\d{8,13}$/.test(c.rawValue));
+  releaseCamera(match?'Product code · '+match.rawValue:'No retail barcode detected.');
+ }catch{if(id===cameraSession)releaseCamera('Could not scan this frame.')}
+};
+const orb=document.querySelector('.aurex-orb');
+function setOrb(state){
+ orb.dataset.state=navigator.onLine?state:'offline';
+ orb.title=orb.dataset.state;
+}
+window.addEventListener('offline',()=>setOrb('offline'));
+window.addEventListener('online',()=>setOrb(session?'listening':busy?'working':'standby'));
+setOrb('standby');

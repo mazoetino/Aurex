@@ -9,6 +9,21 @@ with sync_playwright() as p:
   page.goto('http://127.0.0.1:4000/')
   page.fill('#token',os.environ['AUREX_TOKEN'])
   page.click('#login button')
+  page.click('#vision summary')
+  page.evaluate("""()=>{
+    window.BarcodeDetector=class {
+      async detect(video){
+        window.testStream=video.srcObject;
+        return [{format:'qr_code',rawValue:'https://example.invalid/'},{format:'ean_13',rawValue:'4006381333931'}];
+      }
+    };
+  }""")
+  page.click('#camera')
+  page.wait_for_selector('#scan')
+  page.click('#scan')
+  page.wait_for_selector('#cameraState:has-text("4006381333931")')
+  assert page.evaluate("testStream.getTracks().every(t=>t.readyState==='ended') && testStream.getAudioTracks().length===0")
+  page.click('#vision summary')
   page.click('#memory summary')
   page.click('#review')
   page.wait_for_selector('#journal:not(:empty)')
@@ -68,6 +83,7 @@ with sync_playwright() as p:
   }""")
   page.check('#aloud')
   page.click('#listen')
+  assert page.get_attribute('.aurex-orb','data-state')=='listening'
   page.evaluate("listener.onresult({results:[[{transcript:'What time is it?'}]]})")
   assert page.evaluate("spokenTexts[0].startsWith('It is ') && listener.stopped")
   page.click('#listen')

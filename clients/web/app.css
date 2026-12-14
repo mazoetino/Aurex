@@ -6,3 +6,13 @@ button:hover{border-color:#75ecd2}button:focus-visible,input:focus-visible,texta
 #quick{display:flex;flex-wrap:wrap}#mode{grid-column:1;grid-row:3} #quick button{white-space:normal}
 #aloud{width:auto;margin:0 4px 0 12px;vertical-align:middle}#mute{margin-left:8px}#hearing{font-size:.92rem}
 #consent{width:auto}#memory form{margin:1rem 0}#memory article{overflow-wrap:anywhere}#memory button{margin:4px}
+#preview{width:100%;max-height:42vh;background:#030816;border-radius:16px}#vision:has(video:not([hidden])) #cameraState{color:#80eede;font-weight:bold}
+body:has(#preview:not([hidden])):before{content:"● Camera on";position:fixed;right:12px;top:12px;padding:8px 14px;border-radius:30px;background:#073638;color:#aff;z-index:20;pointer-events:none}
+.aurex-orb[data-state="listening"]{box-shadow:0 0 42px #25f9ec99;outline:3px solid #87fff5}
+.aurex-orb[data-state="speaking"]{box-shadow:0 0 48px #a987ffab;outline:3px solid #ceacff}
+.aurex-orb[data-state="error"]{outline:2px solid #ff807b}
+.aurex-orb[data-state="offline"]{filter:grayscale(1)}
+@media(prefers-reduced-motion:no-preference){
+.aurex-orb[data-state="working"]:before{border-top-color:#b1edff;animation:turn 1.5s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+}
