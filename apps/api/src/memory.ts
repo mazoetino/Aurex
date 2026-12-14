@@ -1,3 +1,4 @@
+import {registerLearning} from './learning.js';
 import {registerKnowledge} from './knowledge.js';
 import {calculate,help} from './commands.js';
 import {createHash,timingSafeEqual} from 'node:crypto';
@@ -21,6 +22,7 @@ export function registerMemory(app:FastifyInstance,config:{token:string;ownerId:
  if(!owner)return res.code(503).send({error:'Owner not provisioned'});
  });
  registerKnowledge(routes,db,ownerId);
+ registerLearning(routes,db,ownerId);
  const owned=async(id:string)=> (await db.select().from(conversations).where(and(eq(conversations.id,id),eq(conversations.ownerId,ownerId))).limit(1))[0];
  const idSchema=z.object({id:z.string().uuid()});
  routes.get('/conversations',async()=>({conversations:await db.select().from(conversations).where(eq(conversations.ownerId,ownerId)).orderBy(asc(conversations.title),asc(conversations.id)).limit(100)}));

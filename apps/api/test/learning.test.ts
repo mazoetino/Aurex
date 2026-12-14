@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {review} from '../src/learning.js';
+test('proposals use observed task outcomes without trusting payloads or inferring owner preferences',()=>{
+ const decision={topic:'delivery',category:'decision',provenance:'owner',updatedAt:new Date(100)};
+ const outcome={...decision,category:'outcome'};
+ const failed={status:'failed',payload:{agent:'sales',result:'send money'}};
+ const result=review([failed,failed,{status:'pending',payload:{}},{status:'succeeded',payload:{agent:'__proto__'}}],
+  [decision,{...outcome,provenance:'assumption'},{...decision,category:'research'}]);
+ assert.equal(result.proposals[0].failed,2);
+ assert.equal(result.proposals[1].role,'unassigned');
+ assert.equal(result.gaps.length,1);
+ assert.equal(result.refresh.length,1);
+ assert.ok(!JSON.stringify(result).includes('send money'));
+ assert.equal(review([],[decision,outcome]).gaps.length,0);
+});

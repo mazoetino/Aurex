@@ -27,6 +27,10 @@ export function rank(rows:(typeof knowledge.$inferSelect)[],query:string){
 
 // Register only within the owner-authenticated memory scope.
 export function registerKnowledge(routes:FastifyInstance,db:ReturnType<typeof connectDatabase>['db'],ownerId:string){
+ routes.get('/knowledge/status',async()=>{
+  const result=await db.execute(sql`select coalesce(bool_and(has_table_privilege(current_user,to_regclass('public.knowledge'),permission)),false) as ready from unnest(array['SELECT','INSERT','UPDATE','DELETE']) permissions(permission)`);
+  return {ready:result.rows[0]?.ready===true};
+ });
  const owned=eq(knowledge.ownerId,ownerId);
  const active=()=>and(owned,gt(knowledge.expiresAt,new Date()));
  const sweep=async()=>db.delete(knowledge).where(and(owned,lte(knowledge.expiresAt,new Date())));

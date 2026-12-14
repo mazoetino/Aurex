@@ -60,7 +60,8 @@ bind('login',async()=>{
  }
  el('agentInfo').textContent=Object.keys(agents).length+' specialist roles. Auto selects a lead and optional reviewer based on the title and instructions.';
  el('agent').onchange=()=>{el('agentInfo').textContent=agents[el('agent').value]?.purpose||'Automatic routing by task and specialty.'};
- await greet().catch(()=>{});
+ el('memory').hidden=!(await api('knowledge/status').catch(()=>({ready:false}))).ready;
+ if(!el('memory').hidden)await greet().catch(()=>{});
  el('desk').hidden=false;
  resetLock();
  el('login').hidden=true;
@@ -407,4 +408,12 @@ bind('exportMemory',async()=>{
  link.download='aurex-memory.json';
  link.click();
  setTimeout(()=>URL.revokeObjectURL(url),30000);
+});
+bind('review',async()=>{
+ const {proposals,gaps,refresh}=await api('learning');
+ el('journal').replaceChildren();
+ el('journal').textContent='Review of the latest 100 tasks and active memory. Suggestions only.';
+ for(const p of proposals)card('journal',p.role+' · '+p.succeeded+' succeeded · '+p.failed+' failed',p.proposal);
+ for(const item of [...gaps,...refresh])card('journal',item.topic,item.proposal);
+ if(!proposals.length&&!gaps.length&&!refresh.length)el('journal').textContent='No completed tasks or memory gaps to review.';
 });

@@ -10,6 +10,8 @@ with sync_playwright() as p:
   page.fill('#token',os.environ['AUREX_TOKEN'])
   page.click('#login button')
   page.click('#memory summary')
+  page.click('#review')
+  page.wait_for_selector('#journal:not(:empty)')
   page.fill('#topic','Preferred greeting name')
   page.fill('#detail','Example')
   page.check('#consent')
