@@ -144,6 +144,12 @@ bind('chat',()=>{panel(false);updateBrief()});
 bind('send',async()=>{
  let message=el('message').value.trim();
  if(!message)return 'Enter a message.';
+ const identity=message.toLowerCase().replace(/[’]/g,"'").replace(/^(?:(?:hello|hey|hi|aurex)[, !.]+)+/,'').replace(/[?!.]+$/,'').trim();
+ if(/^(?:who am i|who is (?:your owner|speaking|this)|who are you (?:speaking|talking) (?:to|with)|do you (?:know|remember|recognize|recognise) (?:me|who i am|my name)|what(?:'s| is) my (?:full )?name|tell me my name|what do you (?:know|remember) about me)$/.test(identity)){
+  const name=el('memory').hidden?undefined:await greetingName();
+  localReply(message,name?'I know you as '+name+'. Good to hear from you!':'I don’t have a confirmed name saved yet. In My memory, add a personal entry called “Preferred greeting name” and select “Provided by me”.','Memory search');
+  return;
+ }
  const recall=message.trim().replace(/[?!.]+$/,'').match(/^(?:what do you remember about|recall|remembered facts about) (.{1,160})$/i);
  if(recall&&!el('memory').hidden){
   const items=await lookup(recall[1]);
@@ -439,9 +445,12 @@ function resetLock(){
 for(const event of ['keydown','pointerdown','wheel'])document.addEventListener(event,resetLock,{passive:true});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.replace('/')});
 const lookup=async query=>(await api('knowledge/search',{query})).entries;
-async function greet(){
+async function greetingName(){
  const rows=await lookup('preferred greeting name');
- const name=rows.find(r=>r.topic==='preferred greeting name'&&r.category==='personal'&&r.provenance==='owner')?.content;
+ return rows.find(r=>r.topic==='preferred greeting name'&&r.category==='personal'&&r.provenance==='owner')?.content;
+ }
+async function greet(){
+ const name=await greetingName();
  const hour=new Date().getHours();
  const greeting=el('welcome');
  greeting.textContent='Good '+(hour<12?'morning':hour<18?'afternoon':'evening')+(name?', '+name.slice(0,50):'')+'.';
