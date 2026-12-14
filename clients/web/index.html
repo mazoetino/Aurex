@@ -51,6 +51,16 @@
 <input id="companion" hidden readonly type="password" autocomplete="off" aria-label="Companion token">
 <button id="reveal" hidden>Show token</button></details>
 <details id="specialists"><summary>Specialists</summary><div id="roles"></div></details>
+<details id="external"><summary>External AI</summary>
+<p id="externalState">External AI is off. Your regular chats stay separate.</p>
+<div id="adviceControls" hidden>
+<label>Ask about <select id="adviceTopic"><option value="procurement">Supplier comparison</option><option value="growth">Customer acquisition</option><option value="inventory">Stock planning</option><option value="marketing">Social posts</option><option value="learning">Learning plan</option></select></label>
+<button id="adviceReview" type="button">Review question</button>
+<p id="adviceQuota"></p>
+<article id="advicePreview" hidden></article>
+<button id="adviceSend" type="button" hidden>Allow and send once</button>
+<article id="adviceAnswer" aria-live="polite" hidden></article>
+</div></details>
 <details id="diagnostics"><summary>Device check</summary>
 <p>Check this browser before using voice. No audio or transcript is saved during the test.</p>
 <button id="checkLocal">Check capabilities</button>

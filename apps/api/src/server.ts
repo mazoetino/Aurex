@@ -7,6 +7,8 @@ import {registerVoice} from './voice/routes.js';
 import {localSpeech} from './voice/local.js';
 import {registerExecutor} from './tasks/executor.js';
 import {registerMemory} from './memory.js';
+import {adviceProviders,registerAdvice} from './ai/advice.js';
+import {configuredAI} from './ai/free.js';
 import {registerSyntheticProbe} from './ai/probe.js';
 import {registerWorkspace} from './workspace.js';
 import 'dotenv/config';
@@ -20,10 +22,13 @@ registerClient(app);
 registerAccess(app,process.env.AUREX_TOKEN);
 app.get('/health',async()=>({status:'ok',service:'aurex-api',stage:'preview'}));
 const ai=process.env.AUREX_LOCAL_MODEL ? localReasoning(process.env.AUREX_LOCAL_MODEL) : undefined;
-registerSyntheticProbe(app,process.env);
+const cloud=configuredAI(app,process.env);
+const providers=adviceProviders(process.env);
+if(cloud)registerSyntheticProbe(app,process.env,cloud);
+registerAdvice(app,cloud,providers);
 app.get('/api/v1/capabilities',async()=>({
  reasoning:ai?'local':'commands',voice:process.env.AUREX_VOICE_ENABLED==='true',
- executor:process.env.AUREX_EXECUTOR_ENABLED==='true',cloud:'synthetic-only'
+ executor:process.env.AUREX_EXECUTOR_ENABLED==='true',cloud:providers.length?'reviewed-topics':cloud?'synthetic-only':'off'
 }));
 registerChat(app,process.env.AUREX_TOKEN,ai?{reply:message=>ai.respond([{role:'user',content:message}])}:undefined);
 if(process.env.DATABASE_URL && process.env.AUREX_TOKEN && process.env.AUREX_OWNER_ID) registerWorkspace(app,{databaseUrl:process.env.DATABASE_URL,token:process.env.AUREX_TOKEN,ownerId:process.env.AUREX_OWNER_ID});

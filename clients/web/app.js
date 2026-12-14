@@ -46,6 +46,10 @@ bind('login',async()=>{
  const {conversations}=await api('conversations');
  const {agents}=await api('agents');
  const capabilities=await api('capabilities');
+ if(capabilities.cloud==='reviewed-topics'){
+  el('adviceControls').hidden=false;
+  el('externalState').textContent='Only the reviewed question is shared. Providers may retain it. No chat history or memory is included.';
+ }
  commandsOnly=capabilities.reasoning==='commands';
  el('mode').textContent=[commandsOnly?'Built-in commands · AI chat off':'Local AI enabled',capabilities.executor?'Worker configured':'Queue only','Cloud chat off'].join('   /   ');
  el('message').placeholder=commandsOnly?'Try “my tasks” or “calculate 45 times 12”':'Ask AUREX…';
@@ -807,4 +811,31 @@ el('diagnostics').addEventListener('toggle',()=>{
   checkingMic=false;
   endVoice();
  }
+});
+
+let adviceTicket;
+function clearReview(){
+ adviceTicket=undefined;
+ el('advicePreview').hidden=el('adviceSend').hidden=true;
+}
+el('adviceTopic').onchange=clearReview;
+el('external').ontoggle=()=>{if(!el('external').open)clearReview()};
+bind('adviceReview',async()=>{
+ clearReview();
+ el('adviceAnswer').hidden=true;
+ const usage=await api('usage');
+ el('adviceQuota').textContent=usage.used+' of '+usage.limit+' daily attempts used. Each fallback counts.';
+ if(usage.suspended)return 'Daily limit reached.';
+ const review=await api('advice/review',{topic:el('adviceTopic').value});
+ adviceTicket=review.ticket;
+ el('advicePreview').textContent=review.providers.join(' with fallback to ')+' · Valid for one minute\n'+review.question;
+ el('advicePreview').hidden=el('adviceSend').hidden=false;
+});
+bind('adviceSend',async()=>{
+ const ticket=adviceTicket;
+ clearReview();
+ if(!ticket)return 'Review the question again.';
+ const {answer}=await api('advice/send',{ticket,consent:true});
+ el('adviceAnswer').textContent='AI suggestion · Verify before use\n'+answer;
+ el('adviceAnswer').hidden=false;
 });

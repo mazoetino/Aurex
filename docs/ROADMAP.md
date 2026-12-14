@@ -67,3 +67,7 @@ Source a2a973c. GitHub run 49290809915 built both previews and exercised Windows
 - app-debug.apk (AUREX-Android-preview.apk) `1d2b0e7fb3b80f949775e2f3bd13316bf5e342d382a9324549e22fbbbba9ce59`
 
 Run 49290809886 passed 37 tests plus two Concord fixture tests, dependency checks, database recovery, restart and browser checks at 390 and 1280 pixels. Owner signing, physical installations, authenticated live pairing, microphone and playback remain unverified. Use synthetic data for preview testing. Public smoke checks run separately.
+
+### Reviewed advice, 14 December 2026
+
+Owner-only web panel and fixed public questions for Gemini and Groq. Local mocked tests cover fallback, denied companion access, consent, expiry, field injection and replay. Provider keys absent on Render at inspection. Real provider calls, physical devices and production signing remain pending. No unrestricted external conversation.

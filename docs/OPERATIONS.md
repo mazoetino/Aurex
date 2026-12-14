@@ -109,3 +109,16 @@ The owner accepts delayed tasks on Render Free. Do not enable a paid plan or use
 Use GET /health for process liveness and GET /ready for database readiness. The latter caches its result for 15 seconds and checks the owner and runtime permissions. It exposes no personal data. If readiness fails, review the service deployment and database privileges before retrying. Do not paste logs containing credentials into chat. Disconnect individual companions from Connected devices. Sessions also expire after one hour or when the service restarts.
 
 Runtime audits now cover the API and optional Concord connector. The first scan blocked the release for Drizzle ORM and Zod advisories. The upgrade targets drizzle-orm 0.45.4 and Zod 4.6.7. Require both the audit and integration jobs to pass. Signing, separate encrypted backup custody and physical device tests remain release gates.
+
+## Reviewed external advice
+
+Use only dedicated, verified free accounts without billing. Verify quotas and availability in the project consoles before activation. The app cannot detect an external billing upgrade. Keep the flags off if uncertain. Store GEMINI_API_KEY and GROQ_API_KEY only in Render's AUREX environment. Never paste values into chat or source control. Configure the following nonsecret settings.
+
+    GEMINI_MODEL=gemini-3.1-flash-lite
+    GROQ_MODEL=openai/gpt-oss-20b
+    AUREX_AI_DAILY_LIMIT=10
+    AUREX_FREE_ACCOUNTS_CONFIRMED=true
+    AUREX_FREE_AI_ENABLED=true
+    AUREX_ADVICE_ENABLED=true
+
+Leave OpenRouter unset. Confirm /ready, unlock the web workspace, expand External AI, review a public question and allow one send. Check usage after each attempt, including fallback. A reservation counts even if the request fails. A single outstanding review expires after one minute or on replacement or restart. Responses are untrusted text with no tools or automatic memory writes. Free-form chat, voice, memory, private business content and companion tokens are excluded. Provider retention can apply. Set both enable flags false and redeploy to stop cloud requests. Rotate by replacing one key at a time, verifying with a public question and revoking the old key in the provider console.
