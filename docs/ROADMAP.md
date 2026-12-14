@@ -54,3 +54,7 @@ Run tools/ops/hosted-smoke.mjs manually after a deployment or dispatch CI to che
 ## Phase 1 deployment · 14 December 2026
 
 2f9605e introduced encrypted browser backups and related-term recall. 3ecd523 added browser device diagnostics. CI 49288006249 passed 37 application tests, two Concord fixture tests, phone and desktop browser checks, restart checks, encrypted restore checks and runtime dependency audits. Render reported 3ecd523 live. The device check uses synthetic recognition in CI. Run it on the target hardware for microphone and speaker acceptance. Encrypted personal exports do not replace server backups. Release identity, physical device, source authorization and operational recovery checks remain open. Multi-host work is deferred.
+
+### Owner settings, 14 December 2026
+
+Prepare local owner signing and manual encrypted memory backups to private Google Drive. Device key generation, Drive round trip and hardware verification are outstanding. Gemini and Groq remain synthetic-only until local privacy filtering, explicit consent for each outbound message and server enforcement pass tests. Exclude private memory, credentials, personal identifiers, business records and raw audio. No automatic cloud fallback for owner content.

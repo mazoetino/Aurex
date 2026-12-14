@@ -11,6 +11,7 @@ apk=clients/android/app/build/outputs/apk/release/app-release-unsigned.apk
 hash=$(sha256sum "$apk" | cut -d' ' -f1)
 if node tools/release/sign-android.mjs "$apk" "$hash" "$dir/key.p12" fixture "$(openssl rand -hex 32)" "$dir/wrong.apk" 2>/dev/null; then exit 1; fi
 [[ ! -e "$dir/wrong.apk" ]]
+export AUREX_APKSIGNER_JAR="$(dirname "$(command -v apksigner)")/lib/apksigner.jar"
 node tools/release/sign-android.mjs "$apk" "$hash" "$dir/key.p12" fixture "$pin" "$dir/test.apk"
 (cd "$(dirname "$apk")" && sha256sum app-release-unsigned.apk > SHA256SUMS)
 echo 'Android release signature and signer mismatch rejection verified with ephemeral key'

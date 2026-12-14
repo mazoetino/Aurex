@@ -26,3 +26,25 @@ For Windows use a trusted code-signing certificate in the current user's persona
     .\tools\release\Sign-Windows.ps1 -Installer $InstallerPath -ExpectedHash $ExpectedSHA256 -Thumbprint $CertificateThumbprint -Destination $OutputPath
 
 These tools do not issue certificates or upload private keys. The Windows helper signs only the outer installer and does not timestamp it. Validate publisher, signature, launch, update and rollback separately before distribution.
+
+## Free personal signing on the owner's PC
+
+Use PowerShell in the repo root with Node 22, JDK 17, Android SDK Build Tools and OpenSSH with ssh-keygen -Y support. Use a private, unsynced folder outside the checkout. Generate once only. Stop if keys already exist. Enter unique password-manager passphrases at the interactive prompts. Keep encrypted offline recovery copies and store passphrases separately. Never commit or upload keys. Losing the Android identity can prevent upgrades.
+
+    $keys = Join-Path $env:LOCALAPPDATA 'AurexSigning'
+    New-Item -ItemType Directory -Path $keys -ErrorAction Stop
+    keytool -genkeypair -storetype PKCS12 -keystore "$keys\android.p12" -alias aurex -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=AUREX Owner"
+    keytool -list -v -keystore "$keys\android.p12" -alias aurex
+    ssh-keygen -t ed25519 -f "$keys\aurex-windows-key"
+
+Save the Android SHA256 certificate fingerprint without separators and an independent trusted copy of aurex-windows-key.pub. Keep the SSH key dedicated to releases. Verify the source run and hashes independently before signing. Set the SDK path to the installed trusted version and use the matching artifact hashes.
+
+    $env:AUREX_APKSIGNER_JAR = Read-Host 'Full SDK build-tools version folder path including lib\apksigner.jar'
+    $pin = (Read-Host 'Saved Android SHA256 fingerprint').Replace(':','')
+    $apkHash = Read-Host 'Expected unsigned APK SHA256'
+    node tools/release/sign-android.mjs app-release-unsigned.apk $apkHash "$keys\android.p12" aurex $pin AUREX-signed.apk
+    $exeHash = Read-Host 'Expected Windows installer SHA256'
+    node tools/release/private-windows.mjs sign installer.exe $exeHash "$keys\aurex-windows-key"
+    node tools/release/private-windows.mjs verify installer.exe $exeHash "$keys\aurex-windows-key.pub"
+
+Replace installer.exe with the actual filename. Keep its .sig alongside it. Verify with the separately trusted public key before each installation. Stop on any error. The detached signature authenticates the installer digest for personal use. It does not establish public Authenticode trust or remove SmartScreen warnings. Never override security warnings. The trusted publisher workflow above remains separate.

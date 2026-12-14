@@ -16,3 +16,7 @@ In My memory enter a new password of at least 16 characters from a password mana
 Open the file with Preview locally and check a known entry. Review draft copies an active item into the form. Inspect provenance, content and retention before consenting. The form rounds remaining days up to a whole day. Saving is explicit. The preview hides expired entries. Backups remain independent copies until you remove them. No conversations, task history, device credentials or full database are included. JSON export remains unencrypted.
 
 Search now matches selected related terms such as inventory and stock. Exact topic matches receive more weight than related vocabulary. Provenance remains unchanged.
+
+### Google Drive personal archive
+
+After successful local preview, upload only the encrypted .aurex file to an owner-only, unshared Drive folder. Download a fresh copy and preview locally again before relying on it. Keep a separate encrypted offline copy. Keep passwords, keys and plaintext exports outside Drive. This is manual memory recovery only. Automated database backup and a full production restore drill remain pending.

@@ -4,3 +4,10 @@ node_modules/
 !.env.example
 dist/
 coverage/
+
+*.p12
+*.jks
+*.keystore
+*.pfx
+*.aurex
+aurex-windows-key*

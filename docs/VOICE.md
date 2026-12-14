@@ -1,5 +1,5 @@
 # Voice
-Enable with AUREX_VOICE_ENABLED=true, AUREX_TOKEN, OPENAI_API_KEY, OPENAI_MODEL, OPENAI_STT_MODEL, OPENAI_TTS_MODEL and AUREX_VOICE_NAME. Use provider-supported model and voice names. POST /api/v1/voice/chat with bearer authentication and JSON containing base64 audio and mimeType (audio/wav, audio/mpeg, audio/webm or audio/mp4). Maximum decoded input 5 MiB. Returns transcript, reply, base64 MP3 and syntheticVoice=true. Clients must disclose synthetic speech and request microphone consent. Audio and transcript are sent to the configured provider; this route does not store them locally. This is turn-based, stateless voice, not streaming or device control. One request at a time per process; no monetary cap. Enable only after testing and configuring provider spending controls. No live provider verification yet.
+Server voice is opt-in with AUREX_VOICE_ENABLED=true. Check the local speech dependencies before enabling. Hosted browser speech uses separate device capabilities.
 
 ## Hosted push to talk
 
