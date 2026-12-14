@@ -136,3 +136,37 @@ test('without AI the worker runs due calculations only and audits the completed 
  }
  assert.fail('Due calculation did not run');
 });
+
+test('owner memory survives restart, isolates claims, guards revisions and expires',{skip:!databaseUrl},async t=>{
+ const pool=new pg.Pool({connectionString:databaseUrl});
+ const ownerId=randomUUID(),other=randomUUID();
+ await pool.query("insert into users(id,name) values ($1,'A'),($2,'B')",[ownerId,other]);
+ function start(id:string){
+  const app=Fastify();
+  registerMemory(app,{databaseUrl:databaseUrl!,ownerId:id,token});
+  return app;
+ }
+ let app=start(ownerId);
+ t.after(async()=>{await app.close();await pool.end()});
+ const call=(path:string,payload:object)=>app.inject({url:'/api/v1/knowledge/'+path,method:'POST',headers,payload});
+ const item={topic:'  Preferred   time ',content:'Morning',category:'personal',days:30,provenance:'observation',consent:true};
+ assert.equal((await app.inject({url:'/api/v1/knowledge/save',method:'POST',payload:item})).statusCode,401);
+ assert.equal((await call('save',{...item,consent:false})).statusCode,400);
+ assert.equal((await call('save',{...item,provenance:'verified'})).statusCode,400);
+ const {id,revision}=(await call('save',item)).json().entry;
+ assert.equal((await call('save',{...item,topic:'preferred time'})).json().duplicate,true);
+ assert.equal((await call('save',{...item,content:'Evening'})).statusCode,409);
+ await app.close();app=start(other);
+ assert.deepEqual((await call('search',{query:''})).json().entries,[]);
+ assert.equal((await call('forget',{id,revision})).statusCode,409);
+ await app.close();app=start(ownerId);
+ assert.equal((await call('search',{query:'morning'})).json().entries[0].id,id);
+ const updated=(await call('correct',{...item,id,revision,content:'Evening',provenance:'owner'})).json().entry;
+ assert.equal(updated.provenance,'owner');
+ assert.equal((await call('forget',{id,revision})).statusCode,409);
+ assert.equal((await call('forget',{id,revision:updated.revision})).json().deleted,true);
+ await call('save',{...item,category:'working'});
+ await pool.query('update knowledge set "expiresAt"=now() where "ownerId"=$1',[ownerId]);
+ assert.deepEqual((await call('search',{query:''})).json().entries,[]);
+ assert.equal((await pool.query('select id from knowledge where "ownerId"=$1',[ownerId])).rowCount,0);
+});
