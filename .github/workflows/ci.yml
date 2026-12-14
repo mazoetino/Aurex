@@ -94,3 +94,13 @@ jobs:
         if: always()
         working-directory: tools/concord
         run: npm audit --omit=dev --audit-level=high
+  hosted-smoke:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[hosted-smoke]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tools/ops/hosted-smoke.mjs

@@ -38,3 +38,9 @@ The restore drill now includes a synthetic knowledge row and migration history. 
 - 1ee7e25 new responsive workspace, desktop and mobile screenshot artifacts and specialist directory passed 49236819187.
 - 96814b6 passed 49237015112 with simulated off-device request checks, installed model stub and foreground wake phrase. A real browser model and hardware speech remain unverified.
 - 0aab43e adds greeting refresh and memory recall with source labels. Research uses only fixed public Zimbabwe World Bank queries for three indicators. Studies are owner-initiated, can run later and cannot perform business actions. The 24-hour success window suppresses duplicate reports. A source failure produces no finding. Cross-source validation, broader proactive discovery and automatic recurring reviews are still open.
+
+## Release checks and hosting decision
+
+On 14 December 2026 the owner accepted delayed work on the free Render service. No periodic keep-alive traffic or billing changes. c365b93 passed 49237529082 including one real public connectivity indicator retrieval from CI. eee2032 was withheld after runtime audits found high severity issues. 47cdb61 upgraded Drizzle and Zod. 74de453 passed CI 49239346376 with 36 application tests, two Concord fixture tests, clean runtime audits, Chromium at two widths, isolated encrypted recovery, container restart with a delayed task, companion expiry and duplicate suppression. Render reported 74de453 live with workspace startup checks passed.
+
+Run tools/ops/hosted-smoke.mjs manually after a deployment or dispatch CI to check the hosted service without any credentials. A passing result verifies only public readiness and denial boundaries. Full acceptance still requires authenticated hardware testing, owner-controlled signing keys, backup custody and a separate operational recovery rehearsal. Keep the preview designation until those and the remaining feature gates pass.

@@ -1,0 +1,22 @@
+import {strict as assert} from 'node:assert';
+const origin='https://aurex-assistant.onrender.com';
+async function check(path,status){
+ const response=await fetch(origin+path,{redirect:'error',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(90000)});
+ assert.equal(response.status,status,'Unexpected HTTP status for '+path);
+ return response;
+}
+const health=await (await check('/health',200)).json();
+assert.equal(health.service,'aurex-api');
+assert.equal(health.status,'ok');
+const ready=await (await check('/ready',200)).json();
+assert.deepEqual(ready,{ready:true});
+const page=await check('/',200);
+assert.ok(page.headers.get('content-security-policy')?.includes("frame-ancestors 'none'"));
+assert.equal(page.headers.get('cache-control')?.includes('no-store'),true);
+const html=await page.text();
+assert.ok(html.includes('id="login"')&&html.includes('id="sessions"'));
+for(const path of ['/api/v1/tasks','/api/v1/devices','/api/v1/knowledge/status','/api/v1/learning']){
+ const denial=await check(path,401);
+ assert.equal(denial.headers.get('cache-control')?.includes('no-store'),true);
+}
+console.log('Hosted readiness, workspace HTML, privacy headers and four access denials verified');
