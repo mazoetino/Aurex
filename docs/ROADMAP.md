@@ -58,3 +58,12 @@ Run tools/ops/hosted-smoke.mjs manually after a deployment or dispatch CI to che
 ### Owner settings, 14 December 2026
 
 Prepare local owner signing and manual encrypted memory backups to private Google Drive. Device key generation, Drive round trip and hardware verification are outstanding. Gemini and Groq remain synthetic-only until local privacy filtering, explicit consent for each outbound message and server enforcement pass tests. Exclude private memory, credentials, personal identifiers, business records and raw audio. No automatic cloud fallback for owner content.
+
+### Native acceptance record, 14 December 2026
+
+Source a2a973c. GitHub run 49290809915 built both previews and exercised Windows silent installation and Android signature verification. Downloaded ZIP digests matched GitHub metadata. Extracted SHA-256 values follow.
+
+- AUREX_0.1.0_x64-setup.exe `30d42ec83bd0db4b2dd149e99c84d0b6ead1566e2d07c563ebb2ee76daf55ecc`
+- app-debug.apk (AUREX-Android-preview.apk) `1d2b0e7fb3b80f949775e2f3bd13316bf5e342d382a9324549e22fbbbba9ce59`
+
+Run 49290809886 passed 37 tests plus two Concord fixture tests, dependency checks, database recovery, restart and browser checks at 390 and 1280 pixels. Owner signing, physical installations, authenticated live pairing, microphone and playback remain unverified. Use synthetic data for preview testing. Public smoke checks run separately.
