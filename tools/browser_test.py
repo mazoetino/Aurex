@@ -124,6 +124,18 @@ with sync_playwright() as p:
    speechSynthesis.speak=u=>{if(u.voice.localService)spokenTexts.push(u.text)};
   }""")
   page.check('#aloud')
+  page.click('#diagnostics summary')
+  page.click('#checkLocal')
+  page.wait_for_selector('#capabilityResult article:has-text("Offline recognition")')
+  page.click('#checkMic')
+  page.evaluate("listener.onresult({results:[[{transcript:'Good morning.'}]]})")
+  page.wait_for_selector('#checkResult:has-text("Test phrase recognized")')
+  assert page.input_value('#message')==''
+  page.click('#checkMic')
+  page.evaluate("listener.onresult({results:[[{transcript:'unrelated phrase'}]]})")
+  page.wait_for_selector('#checkResult:has-text("did not match")')
+  assert page.input_value('#message')==''
+  page.click('#diagnostics summary')
   page.click('#listen')
   assert page.get_attribute('.aurex-orb','data-state')=='listening'
   page.evaluate("listener.onresult({results:[[{transcript:'What time is it?'}]]})")

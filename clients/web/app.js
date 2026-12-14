@@ -280,6 +280,7 @@ function endVoice(){
  listen.textContent='Tap to talk';
  if(previous){
   previous.abort();
+  if(checkingMic){el('checkResult').textContent='Microphone stopped.';checkingMic=false}
   hearing.textContent='Listening stopped.';
  }
 }
@@ -323,7 +324,7 @@ function hear(input){
 let voiceRequest=0;
 listen.onclick=()=>startListening(false);
 el('wake').onclick=()=>startListening(true);
-async function startListening(wake){
+async function startListening(wake,testing=false){
 
  if(session){endVoice();return}
  if(recorder?.state==='recording'){hearing.textContent='Stop recording first.';return}
@@ -363,12 +364,18 @@ async function startListening(wake){
    const phrase=wake?input.replace(/^aurex[,.!? ]*/i,''):input;
    endVoice();
    if(!phrase){hearing.textContent='Say AUREX and your request together.';return}
+   if(testing){
+    checkingMic=false;
+    el('checkResult').textContent=/^good morning[.!?]?$/i.test(phrase)?'Test phrase recognized on this device.':'Phrase did not match. Try again in a quiet room.';
+    return;
+   }
    hear(phrase);
   };
   r.onerror=e=>{
    if(session!==r)return;
    endVoice();
    hearing.textContent=e.error==='not-allowed'?'Allow microphone access to speak.':'Speech unavailable. Check the microphone and English speech pack.';
+   if(testing)el('checkResult').textContent=hearing.textContent;
   };
   r.onend=()=>{if(session===r)endVoice()};
   session=r;
@@ -377,6 +384,7 @@ async function startListening(wake){
   document.body.classList.add('listening');
   if(wake)el('wake').textContent='Stop wake mode';
   hearing.textContent=wake?'Microphone on for up to 2 minutes. Say “AUREX, what time is it?”':'Listening for one phrase…';
+  if(testing)hearing.textContent='Microphone on. Say “good morning”.';
   timer=setTimeout(endVoice,wake?120000:20000);
   r.start();
  }catch{endVoice();hearing.textContent=unavailable}
@@ -750,5 +758,53 @@ bind('decrypt',async()=>{
    el('detail').focus();
   };
   item.append(document.createElement('br'),button);
+ }
+});
+
+bind('checkLocal',async()=>{
+ const area=el('capabilityResult');
+ area.replaceChildren();
+ const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ const supportsLocal=Recognition?.available&&'processLocally' in Recognition.prototype;
+ async function status(probe){
+  try{
+   const state=await probe();
+   return ['available','downloadable','downloading','unavailable'].includes(state)?state:'unknown';
+  }catch{return 'unavailable'}
+ }
+ const speech=supportsLocal?await status(()=>Recognition.available({langs:['en-US'],processLocally:true})):'unavailable';
+ const voice=window.speechSynthesis?.getVoices().some(v=>v.localService&&v.lang.startsWith('en'));
+ const model=await status(()=>window.LanguageModel.availability());
+ for(const [name,state] of [['Offline recognition',speech],['Local English playback',voice?'available':'unavailable'],['Browser AI',model],['Camera API',navigator.mediaDevices?.getUserMedia?'supported':'unavailable'],['Retail barcode API',window.BarcodeDetector?'supported':'unavailable']]){
+  card('capabilityResult',name,state);
+ }
+});
+let checkingMic=false;
+el('checkSpeaker').onclick=()=>{
+ endVoice();
+ checkingMic=false;
+ el('checkResult').textContent='Listen for “Good morning”. If silent, check the device volume and offline voice.';
+ say('Good morning. This is your local AUREX voice test.');
+};
+el('checkMic').onclick=async()=>{
+ if(el('talk').hidden){
+  el('checkResult').textContent='Open Conversations before testing the microphone.';
+  return;
+ }
+ endVoice();
+ checkingMic=true;
+ await startListening(false,true);
+ if(checkingMic)el('checkResult').textContent=hearing.textContent;
+ if(!session)checkingMic=false;
+};
+el('stopCheck').onclick=()=>{
+ checkingMic=false;
+ endVoice();
+ el('checkResult').textContent='Test stopped.';
+};
+el('diagnostics').addEventListener('toggle',()=>{
+ if(!el('diagnostics').open){
+  checkingMic=false;
+  endVoice();
  }
 });

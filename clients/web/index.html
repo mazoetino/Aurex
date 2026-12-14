@@ -51,6 +51,15 @@
 <input id="companion" hidden readonly type="password" autocomplete="off" aria-label="Companion token">
 <button id="reveal" hidden>Show token</button></details>
 <details id="specialists"><summary>Specialists</summary><div id="roles"></div></details>
+<details id="diagnostics"><summary>Device check</summary>
+<p>Check this browser before using voice. No audio or transcript is saved during the test.</p>
+<button id="checkLocal">Check capabilities</button>
+<div id="capabilityResult" role="status"></div>
+<button id="checkSpeaker">Play test phrase</button>
+<button id="checkMic">Test microphone</button>
+<button id="stopCheck">Stop test</button>
+<p id="checkResult" role="status">Use the microphone test and say “good morning”.</p>
+</details>
 <details><summary>Settings</summary><p id="mode"></p><label><input type="checkbox" id="localChat">Use installed browser AI</label><p>Free-form replies stay on this device. Commands still use your workspace. Requires an installed browser model.</p><label>Speech speed<select id="pace"><option value="0.85">Relaxed</option><option value="1" selected>Natural</option><option value="1.2">Brisk</option></select></label><p>Locks after five minutes of inactivity.</p></details></section></aside>
 <section id="talk">
 <div class="hero"><div class="aurex-orb" aria-hidden="true"><canvas width="500" height="500"></canvas></div><small id="activity">STANDBY</small><h1 id="welcome">How can I help?</h1><p id="brief"></p></div>
