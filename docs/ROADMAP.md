@@ -50,3 +50,7 @@ Run tools/ops/hosted-smoke.mjs manually after a deployment or dispatch CI to che
 - Offline speech job 49243050302 passed real Piper, FFmpeg and whisper.cpp with a synthetic phrase at a92de12. Physical microphones and speakers remain unverified.
 - Native run 49243244288 passed Windows silent installation and Android debug and release builds at 08f0503. The Android signer check passed with a disposable identity and rejected an unexpected signer. Owner signing and physical device acceptance remain open.
 - CI 49243244412 passed the isolated encrypted recovery drill including moved archives, incorrect keys, corrupted archives and refusal to overwrite. Owner backup custody and an operational restore remain open.
+
+## Phase 1 deployment · 14 December 2026
+
+2f9605e introduced encrypted browser backups and related-term recall. 3ecd523 added browser device diagnostics. CI 49288006249 passed 37 application tests, two Concord fixture tests, phone and desktop browser checks, restart checks, encrypted restore checks and runtime dependency audits. Render reported 3ecd523 live. The device check uses synthetic recognition in CI. Run it on the target hardware for microphone and speaker acceptance. Encrypted personal exports do not replace server backups. Release identity, physical device, source authorization and operational recovery checks remain open. Multi-host work is deferred.

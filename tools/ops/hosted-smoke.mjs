@@ -20,3 +20,7 @@ for(const path of ['/api/v1/tasks','/api/v1/devices','/api/v1/knowledge/status',
  assert.equal(denial.headers.get('cache-control')?.includes('no-store'),true);
 }
 console.log('Hosted readiness, workspace HTML, privacy headers and four access denials verified');
+assert.ok(html.includes('id="archiveKey"')&&html.includes('id="diagnostics"'));
+const script=await (await check('/app.js',200)).text();
+assert.ok(script.includes('crypto.subtle.encrypt')&&script.includes('Test phrase recognized'));
+console.log('Hosted encrypted backup and device check controls verified');
