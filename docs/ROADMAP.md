@@ -30,3 +30,11 @@ Baseline 1d341d6 passed Actions 49159864885 and was deployed to Render. Windows 
 | ab2f77b | Camera preview, local barcode detector adapter and orb state changes. See Actions 49232045177. | Simulated video and detector checks are separate from real optical performance. OCR, scene analysis and face enrollment remain open. |
 
 The restore drill now includes a synthetic knowledge row and migration history. Validate against the CI run for this revision. No production backup was downloaded.
+
+## Hosted workspace milestones
+
+- Owner memory migration 0002 applied to the dedicated AUREX database with owner approval. The runtime readiness query returned true. Schema creation, table truncation and audit deletion remained denied. Commit 8834909 went live on Render and passed startup checks.
+- 35c1ebb Windows hosted launcher and Android default origin passed native workflow 49236509866. Installation, platform authentication and hardware acceptance are pending.
+- 1ee7e25 new responsive workspace, desktop and mobile screenshot artifacts and specialist directory passed 49236819187.
+- 96814b6 passed 49237015112 with simulated off-device request checks, installed model stub and foreground wake phrase. A real browser model and hardware speech remain unverified.
+- 0aab43e adds greeting refresh and memory recall with source labels. Research uses only fixed public Zimbabwe World Bank queries for three indicators. Studies are owner-initiated, can run later and cannot perform business actions. The 24-hour success window suppresses duplicate reports. A source failure produces no finding. Cross-source validation, broader proactive discovery and automatic recurring reviews are still open.

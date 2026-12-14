@@ -60,6 +60,7 @@
 <p id="voiceStatus"></p><button id="speak">Process audio</button><p id="spoken"></p><audio controls id="player"></audio></details>
 </section>
 <section hidden id="work"><h1>Your tasks</h1><p><span id="workerStatus">Tasks are saved to your workspace.</span> Scheduled work may run late while the service sleeps.</p>
+<details id="research"><summary>Research Zimbabwe markets</summary><p>Check World Bank figures and get a suggested business follow-up. Only a fixed public indicator request leaves AUREX. One report per topic per day. Results appear in Tasks.</p><form id="studyForm"><label>Topic<select id="study"><option value="connectivity">Internet access</option><option value="inflation">Consumer inflation</option><option value="growth">Economic growth</option></select></label><label>Start after (optional)<input type="datetime-local" id="studyTime"></label><button>Queue research</button></form></details>
 <form id="enqueue"><input id="title" placeholder="Task title" required maxlength="200" aria-label="Task title"><select id="agent" aria-label="Specialist"><option value="auto">Automatic routing</option></select>
 <label>Priority<select id="priority"><option value="normal">Normal</option><option value="high">High</option><option value="low">Low</option></select></label>
 <label>Start after<select id="prerequisite"><option value="">No prerequisite</option></select></label>

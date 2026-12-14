@@ -205,3 +205,33 @@ test('priority, request deduplication and prerequisite failure survive worker st
  }
  assert.fail('worker did not complete eligible tasks');
 });
+
+test('research jobs use the durable queue without leaking user prompts',{skip:!databaseUrl,timeout:12000},async t=>{
+ const pool=new pg.Pool({connectionString:databaseUrl});
+ const ownerId=randomUUID();
+ await pool.query("insert into users(id,name) values ($1,'study')",[ownerId]);
+ const app=Fastify(),config={ownerId,databaseUrl:databaseUrl!,token};
+ registerWorkspace(app,config);
+ let calls=0;
+ registerExecutor(app,{...config,dailyLimit:2,researchFetch:async url=>{
+  calls++;
+  assert.ok(!String(url).includes('private'));
+  return Response.json([{},[{indicator:{id:'IT.NET.USER.ZS'},date:'2024',countryiso3code:'ZWE',value:50}]]);
+ }});
+ t.after(async()=>{await app.close();await pool.end()});
+ const post=()=>app.inject({headers,url:'/api/v1/tasks',method:'POST',payload:{title:'private',description:'private',study:'connectivity'}});
+ const initial=await post();
+ assert.equal(initial.statusCode,201);
+ assert.ok(!initial.body.includes('private'));
+ for(let i=0;i<60;i++){
+  const result=(await app.inject({headers,url:'/api/v1/tasks'})).json().tasks[0];
+  if(result.status==='succeeded'){
+   assert.match(result.payload.result,/World Bank/);
+   assert.equal((await post()).statusCode,409);
+   assert.equal(calls,1);
+   return;
+  }
+  await sleep(120);
+ }
+ assert.fail('No report');
+});

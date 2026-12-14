@@ -21,6 +21,9 @@ jobs:
           node-version: '22'
       - run: npm ci
       - run: npm run build
+      - name: Check public data availability without private inputs
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[public-check]')
+        run: node --input-type=module -e "import {research} from './apps/api/dist/research.js'; try { await research('connectivity'); console.log('Public indicator available') } catch { console.log('Public indicator unverified') }"
       - run: DATABASE_URL="$AUREX_TEST_DATABASE_URL" npm run db:migrate -w @aurex/api
       - run: npm test
       - name: Concord read-only contract

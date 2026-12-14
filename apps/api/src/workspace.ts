@@ -1,3 +1,4 @@
+import {study} from './research.js';
 import {hasDeviceAccess} from './access.js';
 import {agentSchema,planTask} from './agents/router.js';
 import {agents} from './agents/catalog.js';
@@ -23,9 +24,14 @@ export function registerWorkspace(app:FastifyInstance,config:{token:string;owner
  routes.get('/agents',async()=>({agents}));
  routes.get('/tasks',async()=>({tasks:await db.select().from(tasks).where(eq(tasks.ownerId,ownerId)).orderBy(desc(tasks.createdAt)).limit(100)}));
  routes.post('/tasks',{bodyLimit:8192},async(req,res)=>{
- const p=z.object({title:z.string().trim().min(1).max(200),description:z.string().max(4000).default(''),requestId:z.string().uuid().optional(),dependsOn:z.string().uuid().optional(),priority:z.enum(["normal","high","low"]).default("normal"),agent:agentSchema.default('auto'),runAt:z.string().datetime().transform(v=>new Date(v).toISOString()).optional()}).strict().safeParse(req.body);
+ const p=z.object({title:z.string().trim().min(1).max(200),description:z.string().max(4000).default(''),study:study.optional(),requestId:z.string().uuid().optional(),dependsOn:z.string().uuid().optional(),priority:z.enum(["normal","high","low"]).default("normal"),agent:agentSchema.default('auto'),runAt:z.string().datetime().transform(v=>new Date(v).toISOString()).optional()}).strict().safeParse(req.body);
  if(!p.success)return res.code(400).send({error:'Invalid task'});
- if(hasDeviceAccess(req)&&(p.data.priority!=='normal'||p.data.dependsOn))return res.code(403).send({error:'Owner required'});
+ if(hasDeviceAccess(req)&&(p.data.study||p.data.priority!=='normal'||p.data.dependsOn))return res.code(403).send({error:'Owner required'});
+ if(p.data.study){
+  p.data.title='Zimbabwe · '+p.data.study;
+  p.data.agent='research';
+  p.data.description='';
+ }
  const task=await db.transaction(async tx=>{
  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${ownerId}))`);
  if(p.data.requestId){
@@ -34,13 +40,19 @@ export function registerWorkspace(app:FastifyInstance,config:{token:string;owner
   if(prior){
    const priorBody=prior.payload as Record<string,unknown>;
    const existing=(priorBody.input??priorBody) as Record<string,unknown>;
-   const same=['title','description','runAt','priority','dependsOn','agent'].every(k=>existing[k]===(p.data as Record<string,unknown>)[k]);
+   const same=['title','description','study','runAt','priority','dependsOn','agent'].every(k=>existing[k]===(p.data as Record<string,unknown>)[k]);
    return same?prior:null;
   }
  }
  if(p.data.dependsOn){
   const [parent]=await tx.select({status:tasks.status}).from(tasks).where(and(eq(tasks.ownerId,ownerId),eq(tasks.id,p.data.dependsOn)));
   if(!parent||['cancelled','failed'].includes(parent.status))return null;
+ }
+ if(p.data.study){
+  const [recent]=await tx.select().from(tasks).where(and(eq(tasks.ownerId,ownerId),
+   sql`coalesce(${tasks.payload}->>'study',${tasks.payload}->'input'->>'study')=${p.data.study}`,
+   sql`(${tasks.status} in ('pending','running') or (${tasks.status}='succeeded' and ${tasks.claimedAt}>now()-interval '24 hours'))`)).limit(1);
+  if(recent)return null;
  }
  const [created]=await tx.insert(tasks).values({ownerId,payload:{...p.data,routing:planTask(p.data.title,p.data.description,p.data.agent)}}).returning();
  await tx.insert(auditEvents).values({ownerId,action:'task.created',details:{taskId:created.id}});

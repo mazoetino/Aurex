@@ -51,7 +51,7 @@ bind('login',async()=>{
  el('message').placeholder=commandsOnly?'Try “my tasks” or “calculate 45 times 12”':'Ask AUREX…';
  el('speak').hidden=!capabilities.voice;
  el('voiceStatus').textContent=capabilities.voice?'':'File processing is off. Use Tap to talk above.';
- el('workerStatus').textContent=!capabilities.executor?'Worker off. Tasks remain queued.':commandsOnly?'Use /calc or /margin as the task title for automatic calculations. Other tasks stay queued.':'The worker processes calculations and local AI plans.';
+ el('workerStatus').textContent=!capabilities.executor?'Worker off. Tasks remain queued.':commandsOnly?'Use /calc or /margin as the task title for automatic calculations. Public indicator research also runs here. Other tasks stay queued.':'The worker processes calculations and local AI plans.';
  el('pause').hidden=el('resume').hidden=!capabilities.executor;
  for(const c of conversations)el('thread').add(new Option(c.title,c.id));
  for(const name of Object.keys(agents)){
@@ -652,3 +652,14 @@ el('toolsMenu').onclick=()=>{
  el('toolsMenu').setAttribute('aria-expanded',String(!expanded));
  if(expanded)for(const item of el('toolbox').querySelectorAll('details'))item.open=false;
 };
+bind('studyForm',async()=>{
+ const runAt=el('studyTime').value;
+ try{
+  await api('tasks',{title:'Public indicator',study:el('study').value,requestId:crypto.randomUUID(),runAt:runAt?new Date(runAt).toISOString():undefined});
+ }catch(e){
+  if(e.message.includes('already exists'))return 'Check the existing report or queued study for this topic.';
+  throw e;
+ }
+ await refresh();
+ return 'Research queued. Refresh Tasks for the result.';
+},'submit');
