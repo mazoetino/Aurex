@@ -7,7 +7,7 @@ import type {FastifyInstance} from 'fastify';
 
 type Provider='gemini'|'groq'|'openrouter';
 type Options={geminiKey?:string;geminiModel?:string;groqKey?:string;groqModel?:string;openrouterKey?:string;openrouterModel?:string};
-export function reasoning(opts:Options,reserve:(provider:Provider)=>Promise<boolean>,send=fetch):AIProvider{
+export function reasoning(opts:Options,reserve:(provider:Provider)=>Promise<boolean>,send=fetch,status?:(code:number)=>void):AIProvider{
  return {async respond(messages:readonly Message[]){
   if(!messages.length||Buffer.byteLength(JSON.stringify(messages))>24000)throw Error('Context limit');
   for(const kind of ['gemini','groq','openrouter'] as const){
@@ -24,6 +24,7 @@ export function reasoning(opts:Options,reserve:(provider:Provider)=>Promise<bool
      headers:{'Content-Type':'application/json',[primary?'x-goog-api-key':'Authorization']:primary?key:'Bearer '+key},
      body:JSON.stringify(body)});
    }catch{continue}
+   status?.(response.status);
    if(response.status===429||response.status>=500)continue;
    if(!response.ok)throw Error('Reasoning request refused');
    const data=await response.json();
@@ -52,11 +53,36 @@ export function configuredAI(app:FastifyInstance,env:NodeJS.ProcessEnv){
   const [row]=await db.select({used:count()}).from(auditEvents).where(usage());
   return {used:row.used,limit,suspended:row.used>=limit};
  });
- return reasoning(options,provider=>db.transaction(async tx=>{
+ const reserve=(provider:Provider,check?:string)=>db.transaction(async tx=>{
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${ownerId}))`);
   const [row]=await tx.select({used:count()}).from(auditEvents).where(usage());
   if(row.used>=limit)return false;
-  await tx.insert(auditEvents).values({ownerId,action:'ai.reserved',details:{provider}});
+  if(check){
+   const previous=await tx.select({id:auditEvents.id}).from(auditEvents).where(and(
+    eq(auditEvents.ownerId,ownerId),eq(auditEvents.action,'ai.reserved'),
+    sql`${auditEvents.details}->>'check' = ${check}`)).limit(1);
+   if(previous.length)return false;
+  }
+  await tx.insert(auditEvents).values({ownerId,action:'ai.reserved',details:{provider,check}});
   return true;
- }));
+ });
+ return {
+  ...reasoning(options,reserve),
+  async verify(run:string){
+   if(!/^[a-f0-9]{16}$/.test(run))return;
+   for(const provider of ['gemini','groq'] as const){
+    const config=provider==='gemini'?{geminiKey:options.geminiKey,geminiModel:options.geminiModel}:{groqKey:options.groqKey,groqModel:options.groqModel};
+    let code=0,passed=false,attempted=false;
+    try{
+     const client=reasoning(config,async kind=>{
+      attempted=await reserve(kind,run+'-'+kind);
+      return attempted;
+     },fetch,value=>{code=value});
+     const answer=await client.respond([{role:'user',content:'Reply with only the digits for 17 plus 25.'}]);
+     passed=answer.trim()==='42';
+    }catch{ /* Never log provider payloads or errors. */ }
+    app.log.info('Synthetic AI check '+provider+' '+(attempted?(passed?'passed':'failed'):'skipped')+' HTTP '+code);
+   }
+  }
+ };
 }

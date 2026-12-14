@@ -50,6 +50,7 @@ if(process.env.DATABASE_URL){
  }catch(error){await app.close();throw error}
 }
 await app.listen({port:env.PORT,host:env.HOST});
+if(cloud&&providers.length&&process.env.AUREX_AI_CHECK_ID)void cloud.verify(process.env.AUREX_AI_CHECK_ID);
 let closing=false;
 async function shutdown(){
  if(closing)return;
