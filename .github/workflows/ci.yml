@@ -49,13 +49,14 @@ jobs:
           export AUREX_TOKEN=$(openssl rand -hex 32)
           node apps/api/provision.mjs
           docker build -t aurex:test .
-          docker run -d --name aurex --network host -e HOST=127.0.0.1 -e DATABASE_URL -e AUREX_TOKEN -e AUREX_OWNER_ID aurex:test
+          docker run -d --name aurex --network host -e HOST=127.0.0.1 -e AUREX_EXECUTOR_ENABLED=true -e DATABASE_URL -e AUREX_TOKEN -e AUREX_OWNER_ID aurex:test
           trap 'docker logs aurex; docker rm -f aurex' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4000/health
           curl -fsS http://127.0.0.1:4000/ready | grep -q '"ready":true'
           python -m pip install playwright==1.51.0
           python -m playwright install chromium
           python tools/browser_test.py
+          node tools/ops/restart-test.mjs
           docker save aurex:test | gzip > aurex-linux-amd64.tar.gz
           sha256sum aurex-linux-amd64.tar.gz > SHA256SUMS
       - uses: actions/upload-artifact@v4
