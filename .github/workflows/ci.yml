@@ -52,6 +52,7 @@ jobs:
           docker run -d --name aurex --network host -e HOST=127.0.0.1 -e DATABASE_URL -e AUREX_TOKEN -e AUREX_OWNER_ID aurex:test
           trap 'docker logs aurex; docker rm -f aurex' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4000/health
+          curl -fsS http://127.0.0.1:4000/ready | grep -q '"ready":true'
           python -m pip install playwright==1.51.0
           python -m playwright install chromium
           python tools/browser_test.py
@@ -78,3 +79,17 @@ jobs:
           name: workspace-previews
           path: preview/*.png
           if-no-files-found: error
+  dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Audit application runtime dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Audit optional Concord dependencies
+        if: always()
+        working-directory: tools/concord
+        run: npm audit --omit=dev --audit-level=high

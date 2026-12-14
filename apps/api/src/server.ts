@@ -1,3 +1,4 @@
+import {registerOperations,workspaceProbe} from './operations.js';
 import {verifyWorkspace} from './startup.js';
 import {localReasoning} from './ai/local.js';
 import {registerAccess} from './access.js';
@@ -13,7 +14,8 @@ import {registerChat} from './chat.js';
 import Fastify from 'fastify';
 import {z} from 'zod';
 const env=z.object({PORT:z.coerce.number().int().min(1).max(65535).default(4000),HOST:z.string().default('127.0.0.1')}).parse(process.env);
-const app=Fastify({logger:true});
+const app=Fastify({logger:true,disableRequestLogging:true});
+registerOperations(app,workspaceProbe(app,process.env.DATABASE_URL,process.env.AUREX_OWNER_ID));
 registerClient(app);
 registerAccess(app,process.env.AUREX_TOKEN);
 app.get('/health',async()=>({status:'ok',service:'aurex-api',stage:'preview'}));
@@ -43,3 +45,11 @@ if(process.env.DATABASE_URL){
  }catch(error){await app.close();throw error}
 }
 await app.listen({port:env.PORT,host:env.HOST});
+let closing=false;
+async function shutdown(){
+ if(closing)return;
+ closing=true;
+ try{await app.close()}catch{app.log.error('Shutdown failed');process.exitCode=1}
+}
+process.once('SIGTERM',shutdown);
+process.once('SIGINT',shutdown);

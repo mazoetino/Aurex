@@ -64,6 +64,8 @@ with sync_playwright() as p:
   page.click('#devices summary')
   page.click('#issue')
   page.wait_for_selector('#companion')
+  page.click('#sessions')
+  page.wait_for_selector('#sessionList button:has-text("Disconnect")')
   assert len(page.input_value('#companion')) > 32
   page.once('dialog',lambda dialog: dialog.accept())
   page.click('#revoke')

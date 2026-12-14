@@ -38,3 +38,19 @@ test('companion token is scoped, expires, and can be revoked',async t=>{
  now+=3600001;
  assert.equal((await app.inject({url:'/api/v1/tasks',headers:expired})).statusCode,401);
 });
+
+test('a single session can be disconnected without revoking other companions',async t=>{
+ const app=Fastify(),token='z'.repeat(32);
+ t.after(()=>app.close());
+ registerAccess(app,token);
+ app.get('/api/v1/tasks',async()=>({tasks:[]}));
+ const headers={authorization:'Bearer '+token};
+ const issue=async()=> (await app.inject({url:'/api/v1/devices',method:'POST',headers})).json();
+ const a=await issue(),b=await issue();
+ const url='/api/v1/devices/'+a.id;
+ const auth=(key:string)=>({authorization:'Bearer '+key});
+ assert.equal((await app.inject({method:'DELETE',url,headers:auth(b.token)})).statusCode,401);
+ assert.equal((await app.inject({method:'DELETE',url,headers})).statusCode,200);
+ for(const [key,status] of [[a.token,401],[b.token,200]] as const)
+  assert.equal((await app.inject({url:'/api/v1/tasks',headers:auth(key)})).statusCode,status);
+});

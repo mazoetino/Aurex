@@ -14,6 +14,12 @@ export function devices(app:FastifyInstance,clock=Date.now){
   return res.code(201).send({...row,token});
  });
  app.get('/api/v1/devices',async()=>{sweep();return {devices:[...entries.values()]}});
+ app.delete('/api/v1/devices/:id',async(req,res)=>{
+  sweep();
+  const {id}=req.params as {id:string};
+  for(const [key,entry] of entries)if(entry.id===id){entries.delete(key);return {revoked:true}}
+  return res.code(404).send({error:'Device session missing'});
+ });
  app.delete('/api/v1/devices',async()=>{entries.clear();return {revoked:true}});
  return (authorization:string,method:string,path:string)=>{
   sweep();

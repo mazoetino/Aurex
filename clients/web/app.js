@@ -237,6 +237,7 @@ function forgetCompanion(){
 bind('issue',async()=>{
  forgetCompanion();
  const device=await api('devices',{});
+ el('sessionList').replaceChildren();
  el('companion').value=device.token;
  el('companion').hidden=el('reveal').hidden=false;
  clearTokenTimer=setTimeout(forgetCompanion,60000);
@@ -251,6 +252,7 @@ el('devices').ontoggle=()=>{if(!el('devices').open)forgetCompanion()};
 bind('revoke',async()=>{
  if(!confirm('Disconnect all paired devices from this server?'))return;
  await api('devices',undefined,'DELETE');
+ el('sessionList').replaceChildren();
  forgetCompanion();
  return 'All companion tokens revoked.';
 });
@@ -663,3 +665,22 @@ bind('studyForm',async()=>{
  await refresh();
  return 'Research queued. Refresh Tasks for the result.';
 },'submit');
+async function sessions(){
+ const {devices}=await api('devices');
+ el('sessionList').replaceChildren();
+ if(!devices.length)el('sessionList').textContent='No active companions.';
+ for(const d of devices){
+  const row=card('sessionList','Session '+d.id.slice(0,8),'Expires '+new Date(d.expires).toLocaleTimeString());
+  const button=document.createElement('button');
+  button.textContent='Disconnect';
+  button.id='disconnect-'+d.id;
+  row.append(button);
+  bind(button.id,async()=>{
+   if(!confirm('Disconnect this companion session?'))return;
+   await api('devices/'+d.id,undefined,'DELETE');
+   forgetCompanion();
+   await sessions();
+  });
+ }
+}
+bind('sessions',sessions);
