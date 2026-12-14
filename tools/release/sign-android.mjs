@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process';
-import {createHash} from 'node:crypto';
+import {createHash,X509Certificate} from 'node:crypto';
 import {existsSync,readFileSync,mkdtempSync,rmSync,copyFileSync,constants} from 'node:fs';
 import {dirname,join,resolve} from 'node:path';
 const [apk,hash,keystore,alias,pin,output]=process.argv.slice(2);
@@ -14,9 +14,11 @@ try{
  const args=['sign','--ks',resolve(keystore),'--ks-key-alias',alias,'--out',signed];
  if(process.env.CI==='true'&&process.env.AUREX_FIXTURE_PASSWORD)args.push('--ks-pass','env:AUREX_FIXTURE_PASSWORD','--key-pass','env:AUREX_FIXTURE_PASSWORD');
  execFileSync('apksigner',[...args,input],{stdio:'inherit'});
- const result=execFileSync('apksigner',['verify','--verbose','--print-certs',signed],{encoding:'utf8'});
- const certs=[...result.matchAll(/^Signer #\d+ certificate SHA-256 digest: ([a-f0-9]+)\s*$/gim)];
- if(certs.length!==1||certs[0][1].toLowerCase()!==pin.toLowerCase())throw Error('Unexpected Android signer');
+ const result=execFileSync('apksigner',['verify','--print-certs','--print-certs-pem',signed],{encoding:'utf8'});
+ const certs=result.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g)??[];
+ if(certs.length!==1)throw Error('Expected one Android signing certificate, found '+certs.length);
+ const signer=new X509Certificate(certs[0]).fingerprint256.replaceAll(':','').toLowerCase();
+ if(signer!==pin.toLowerCase())throw Error('Unexpected Android signer');
  copyFileSync(signed,output,constants.COPYFILE_EXCL);
  console.log('Verified signed APK SHA-256',digest(output));
 }finally{rmSync(work,{recursive:true,force:true})}

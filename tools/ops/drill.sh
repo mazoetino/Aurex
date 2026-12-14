@@ -18,9 +18,23 @@ snapshot(){
 }
 before=$(snapshot)
 bash tools/ops/backup.sh "$dir/test.gpg"
+if bash tools/ops/backup.sh "$dir/test.gpg"; then exit 1; fi
+mv "$dir/test.gpg" "$dir/moved.gpg"
+mv "$dir/test.gpg.sha256" "$dir/moved.gpg.sha256"
 export PGDATABASE=aurex_restore_ci
 createdb "$PGDATABASE"
-bash tools/ops/restore.sh "$dir/test.gpg"
-[[ "$before" == "$(snapshot)" ]]
+openssl rand -hex 32 > "$dir/wrong"
+if AUREX_BACKUP_KEY_FILE="$dir/wrong" bash tools/ops/restore.sh "$dir/moved.gpg"; then exit 1; fi
+cp "$dir/moved.gpg" "$dir/test.gpg"
+cp "$dir/moved.gpg.sha256" "$dir/test.gpg.sha256"
+printf 'x' >> "$dir/test.gpg"
 if bash tools/ops/restore.sh "$dir/test.gpg"; then exit 1; fi
+truncate -s -32 "$dir/test.gpg"
+sha256sum "$dir/test.gpg" > "$dir/test.gpg.sha256"
+if bash tools/ops/restore.sh "$dir/test.gpg"; then exit 1; fi
+echo 'Rejected duplicate backup, wrong key, checksum mismatch and truncated ciphertext'
+
+bash tools/ops/restore.sh "$dir/moved.gpg"
+[[ "$before" == "$(snapshot)" ]]
+if bash tools/ops/restore.sh "$dir/moved.gpg"; then exit 1; fi
 echo 'Database drill verified seven tables and migration history and rejected nonempty restore'
