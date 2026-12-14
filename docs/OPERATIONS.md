@@ -125,7 +125,7 @@ Leave OpenRouter unset. Confirm /ready, unlock the web workspace, expand Externa
 
 ## Temporary conversational AI setting
 
-With reviewed providers configured, AUREX_CLOUD_CHAT_ENABLED=true enables ordinary single-message Gemini chat with Groq fallback on the hosted web and paired Android chat endpoint. Set it false and redeploy to disable. No automatic history, memory, device audio, notes or task attachments are sent to the providers. Replies can be spoken by AUREX Piper. Providers may retain submitted content. The server blocks common credential cues, code patterns and standalone strings. It cannot identify arbitrary unlabeled passwords reliably. Never enter passwords into conversation or dictation. Private browser mode keeps free-form questions on the device and fails closed if unavailable.
+With reviewed providers configured, AUREX_CLOUD_CHAT_ENABLED=true enables ordinary single-message Gemini chat with Groq fallback on the hosted web and paired Android chat endpoint. Set it false and redeploy to disable. No automatic history, memory, device audio, notes or task attachments are sent to the providers. Replies can be spoken by AUREX Piper. Providers may retain submitted content. The server screens known credentials and common secret disclosures. Single words, amounts and order numbers are accepted. Web chat stays visible across commands within the current view. Changing threads or reloading clears temporary replies. It cannot identify arbitrary unlabeled passwords reliably. Never enter passwords into conversation or dictation. Private browser mode keeps free-form questions on the device and fails closed if unavailable.
 
 ### Quota incident, 14 December 2026
 

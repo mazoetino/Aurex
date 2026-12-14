@@ -23,7 +23,7 @@ export function registerLive(app:FastifyInstance,ai:AIProvider,describe:(jpeg:st
    }
    if(!input.success)return res.code(400).send();
    const {history,message}=input.data;
-   if(protectedInput(message,secrets))return res.code(422).send({error:'Use a full sentence without credentials.'});
+   if(protectedInput(message,secrets))return res.code(422).send({error:'Remove the detected credential.'});
    const messages:Message[]=[];
    for(const {question,answer} of history){
     if(protectedInput(question,secrets)||protectedInput(answer,secrets))continue;

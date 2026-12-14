@@ -24,7 +24,7 @@ async function api(path,body,method){
   body:JSON.stringify(body),signal:AbortSignal.timeout(120000)
  });
  if(['live','chat','advice/send'].includes(path))void showUsage();
- if(path==='live'&&res.status===422)throw Error('Use a full sentence without passwords or codes.');
+ if(path==='live'&&res.status===422)throw Error('Remove the detected credential and try again.');
  if((path==='live'||path==='chat')&&res.status===429){
   const info=await res.json().catch(()=>null);
   if(info?.resetAt)throw new DailyLimit('Daily AI limit reached. Resets '+new Date(info.resetAt).toLocaleString()+'. Built-in commands still work.');
@@ -203,10 +203,9 @@ bind('send',async()=>{
   const {conversation:c}=await api('conversations',{title:message.slice(0,80)});
   el('thread').add(new Option(c.title,c.id,false,true));
  }
- await api('conversations/'+el('thread').value+'/chat',{message});
- el('message').value='';
- await historyView();
- if(el('aloud').checked&&!el('read').hidden&&!document.hidden)el('read').onclick();
+ const {reply}=await api('conversations/'+el('thread').value+'/chat',{message});
+ stopPlayback();
+ localReply(message,reply,'Workspace');
 },'submit');
 async function refresh(){
  const {tasks}=await api('tasks');

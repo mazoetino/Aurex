@@ -157,6 +157,7 @@ with sync_playwright() as p:
   page.wait_for_selector('#history article:has-text("42")')
   page.wait_for_selector('body[data-spoken="2"]',timeout=30000)
   assert page.evaluate("spokenTexts.at(-1).includes('42')")
+  page.wait_for_selector('#history article:has-text("sample reminder")')
   page.click('#openLive')
   page.click('#liveCam')
   page.wait_for_selector('#selfView:visible')
