@@ -7,7 +7,8 @@ async function api(path,body,method){
   headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},
   body:JSON.stringify(body),signal:AbortSignal.timeout(120000)
  });
- if(path==='chat'&&res.status===429){
+ if(path==='live'&&res.status===422)throw Error('Use a full sentence without passwords or codes.');
+ if((path==='live'||path==='chat')&&res.status===429){
   const info=await res.json().catch(()=>null);
   if(info?.resetAt)throw Error('Daily AI limit reached. Resets '+new Date(info.resetAt).toLocaleString()+'. Built-in commands still work.');
  }
@@ -90,6 +91,7 @@ bind('login',async()=>{
 },'submit');
 let playing,rendering,playbackReady=false;
 function stopPlayback(){
+ stopInterrupt();
  rendering?.abort();
  rendering=null;
  if(playing){playing.pause();URL.revokeObjectURL(playing.src);playing=null}
@@ -115,7 +117,7 @@ async function say(text,finished){
   audio.onended=()=>{if(audio===playing){stopPlayback();finished?.()}};
   audio.onerror=()=>{if(audio===playing){stopPlayback();if(finished)pauseLive('Playback failed. Tap to resume.')}};
   await audio.play();
-  if(playing===audio){setOrb('speaking');if(finished)el('liveState').textContent='Speaking'}
+  if(playing===audio){setOrb('speaking');if(finished){el('liveState').textContent='Speaking';listenForInterrupt()}}
  }catch{
   if(!request.signal.aborted){stopPlayback();if(finished)pauseLive('Playback unavailable. Tap to resume.');hearing.textContent='Voice unavailable. Tap Read last reply to try again.'}
  }
@@ -910,6 +912,7 @@ function pauseLive(label){
  el('liveState').textContent=label;
 }
 function stopSelf(){
+ el('captureFrame').hidden=true;
  camEpoch++;
  selfView.srcObject?.getTracks().forEach(t=>t.stop());
  selfView.srcObject=null;
@@ -920,6 +923,9 @@ function closeLive(){
  if(!live.open)return;
  clearTimeout(liveTimeout);
  pauseLive('Ready');
+ liveHistory.length=0;
+ discardFrame();
+ el('handsFree').checked=false;
  stopSelf();
  orbHome.prepend(orb);
  el('liveWords').textContent='';
@@ -947,6 +953,7 @@ el('liveCam').onclick=async()=>{
   if(camEpoch!==id||!live.open||document.hidden){stream.getTracks().forEach(t=>t.stop());return}
   selfView.srcObject=stream;
   selfView.hidden=false;
+  el('captureFrame').hidden=!externalChat||el('localChat').checked;
   stream.getVideoTracks()[0].onended=()=>{if(id===camEpoch)stopSelf()};
   el('liveCam').textContent='Camera on · preview';
  }catch{if(id===camEpoch)el('liveCam').textContent='Camera unavailable'}
@@ -992,8 +999,80 @@ async function liveTurn(text){
   else if(draft.startsWith('/')&&!/^\/(calc|margin) /.test(draft))liveSpeak('Please review that command in the conversation window.',id);
   else if(!draft.startsWith('/')&&(!externalChat||el('localChat').checked))pauseLive('External chat off. Use the conversation window for private AI.');
   else{
-   const result=await api('chat',{message:draft});
+   const local=draft.startsWith('/');
+   const result=local?await api('chat',{message:draft}):await api('live',{message:draft,history:liveHistory});
+   if(id!==liveEpoch||!liveActive)return;
+   if(!local){
+    liveHistory.push({question:draft,answer:result.reply});
+    if(liveHistory.length>3)liveHistory.shift();
+   }
    liveSpeak(result.reply,id);
   }
  }catch(error){if(id===liveEpoch)pauseLive(error.message)}
 }
+const liveHistory=[];
+let interruption;
+function stopInterrupt(){
+ const r=interruption;
+ interruption=null;
+ if(r)try{r.abort()}catch{}
+}
+function listenForInterrupt(){
+ if(!liveActive||!el('handsFree').checked||!playing||session)return;
+ const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ try{
+  const r=new Recognition();
+  r.lang='en-US';
+  r.processLocally=true;
+  if(r.processLocally!==true||!('processLocally' in Recognition.prototype))return;
+  r.continuous=true;
+  r.onresult=e=>{
+   if(interruption!==r||!liveActive)return;
+   const phrase=e.results[e.resultIndex??0]?.[0]?.transcript??'';
+   if(/^aurex[, ]+(stop|pause|interrupt)[.!?]?$/i.test(phrase.trim())){
+    stopInterrupt();
+    endVoice();
+    liveListen(++liveEpoch);
+   }
+  };
+  r.onend=r.onerror=()=>{if(interruption===r){interruption=null;el('liveState').textContent='Speaking'}};
+  interruption=r;
+  r.start();
+  el('liveState').textContent='Speaking · mic on for “AUREX stop”';
+ }catch{stopInterrupt()}
+}
+el('handsFree').onchange=()=>{
+ if(el('handsFree').checked)listenForInterrupt();
+ else{stopInterrupt();if(playing)el('liveState').textContent='Speaking'}
+};
+const frame=el('liveFrame');
+function discardFrame(){
+ frame.width=frame.height=0;
+ el('reviewFrame').hidden=true;
+ liveButton.disabled=el('liveCam').disabled=false;
+}
+el('discardFrame').onclick=discardFrame;
+el('captureFrame').onclick=()=>{
+ if(!selfView.srcObject||!selfView.videoWidth||!selfView.videoHeight)return;
+ pauseLive('Paused for review');
+ const scale=Math.min(1,640/Math.max(selfView.videoWidth,selfView.videoHeight));
+ frame.width=Math.round(selfView.videoWidth*scale);
+ frame.height=Math.round(selfView.videoHeight*scale);
+ frame.getContext('2d').drawImage(selfView,0,0,frame.width,frame.height);
+ stopSelf();
+ el('reviewFrame').hidden=false;
+ liveButton.disabled=el('liveCam').disabled=true;
+};
+el('sendFrame').onclick=async()=>{
+ if(!frame.width||!live.open||!externalChat||el('localChat').checked)return;
+ const jpeg=frame.toDataURL('image/jpeg',0.72).split(',')[1];
+ discardFrame();
+ const id=++liveEpoch;
+ liveActive=true;
+ liveButton.textContent='Interrupt';
+ el('liveState').textContent='Describing frame';
+ try{
+  const result=await api('live',{jpeg,consent:true});
+  liveSpeak(result.reply,id);
+ }catch(err){if(id===liveEpoch)pauseLive(err.message)}
+};

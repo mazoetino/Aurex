@@ -85,6 +85,7 @@ export function configuredAI(app:FastifyInstance,env:NodeJS.ProcessEnv,send=fetc
  });
  return {
   ...reasoning(options,reserve,send),
+  reserveFrame:()=>reserve('gemini'),
   diagnostic:reasoning(options,kind=>reserve(kind,undefined,true),send),
   async verify(run:string){
    if(!/^[a-f0-9]{16}$/.test(run))return;

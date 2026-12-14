@@ -1,3 +1,4 @@
+import {registerLive,describeFrame} from './ai/live.js';
 import {conversation} from './ai/conversation.js';
 import {registerPlayback} from './voice/playback.js';
 import {registerOperations,workspaceProbe} from './operations.js';
@@ -30,6 +31,10 @@ const providers=adviceProviders(process.env);
 const chatAI=conversation(process.env,cloud);
 if(cloud)registerSyntheticProbe(app,process.env,cloud.diagnostic);
 registerAdvice(app,cloud,providers);
+if(chatAI&&cloud)registerLive(app,cloud,async jpeg=>{
+ if(!providers.includes('Gemini')||!await cloud.reserveFrame())throw Error('Unavailable');
+ return describeFrame(process.env.GEMINI_API_KEY!,process.env.GEMINI_MODEL!,jpeg);
+},process.env);
 app.get('/api/v1/capabilities',async()=>({
  playback:!!process.env.AUREX_PLAYBACK_MODEL,reasoning:ai?'local':'commands',voice:process.env.AUREX_VOICE_ENABLED==='true',
  executor:process.env.AUREX_EXECUTOR_ENABLED==='true',cloud:chatAI?'conversation':providers.length?'reviewed-topics':cloud?'synthetic-only':'off'

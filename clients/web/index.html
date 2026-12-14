@@ -96,7 +96,12 @@
 <video id="selfView" muted autoplay playsinline hidden></video>
 <small id="liveState" role="status">Ready</small>
 <h2 id="liveWords"></h2>
-<p id="liveInfo">Start to speak hands-free. Each question goes to Gemini or Groq unless answered locally. AUREX generates speech. Never speak passwords. Camera preview stays on this device.</p>
+<p id="liveInfo">Start to speak hands-free. Gemini or Groq receives your question and up to three recent AI exchanges. AUREX generates speech. Never speak passwords. Only a photo you approve leaves the device.</p>
+<label><input type="checkbox" id="handsFree"> Listen for “AUREX stop” during replies</label>
+<button id="captureFrame" hidden>Review a photo</button>
+<section id="reviewFrame" hidden><canvas id="liveFrame"></canvas>
+<p>Check for people, private documents and passwords. Gemini may retain this image. Sending resumes the microphone after the reply.</p>
+<button id="discardFrame">Discard</button><button id="sendFrame">Send this photo to Gemini</button></section>
 <nav><button id="liveStart">Start conversation</button><button id="liveCam">Camera off</button><button id="liveEnd">End</button></nav>
 </dialog>
 <script src="/app.js" type="module"></script></body></html>
