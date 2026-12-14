@@ -7,7 +7,7 @@ import type {FastifyInstance} from 'fastify';
 
 type Provider='gemini'|'groq'|'openrouter';
 type Options={geminiKey?:string;geminiModel?:string;groqKey?:string;groqModel?:string;openrouterKey?:string;openrouterModel?:string};
-export function reasoning(opts:Options,reserve:(provider:Provider)=>Promise<boolean>,send=fetch,status?:(code:number)=>void):AIProvider{
+export function reasoning(opts:Options,reserve:(provider:Provider)=>Promise<boolean>,send=fetch,status?:(code:number,reason:string)=>void):AIProvider{
  return {async respond(messages:readonly Message[]){
   if(!messages.length||Buffer.byteLength(JSON.stringify(messages))>24000)throw Error('Context limit');
   for(const kind of ['gemini','groq','openrouter'] as const){
@@ -24,7 +24,18 @@ export function reasoning(opts:Options,reserve:(provider:Provider)=>Promise<bool
      headers:{'Content-Type':'application/json',[primary?'x-goog-api-key':'Authorization']:primary?key:'Bearer '+key},
      body:JSON.stringify(body)});
    }catch{continue}
-   status?.(response.status);
+   if(status){
+    let reason='unknown';
+    if(primary&&!response.ok){
+     const body=await response.clone().json().catch(()=>null);
+     const error=body?.error;
+     if(Array.isArray(error?.details)&&error.details.some((d:{reason?:string})=>d?.reason==='API_KEY_INVALID'))reason='invalid-key';
+     else if(/expired/i.test(String(error?.message)))reason='expired';
+     else if(/location/i.test(String(error?.message)))reason='location';
+     else if(error?.status==='INVALID_ARGUMENT')reason='invalid-argument';
+    }
+    status(response.status,reason);
+   }
    if(response.status===429||response.status>=500)continue;
    if(!response.ok)throw Error('Reasoning request refused');
    const data=await response.json();
@@ -71,17 +82,18 @@ export function configuredAI(app:FastifyInstance,env:NodeJS.ProcessEnv){
   async verify(run:string){
    if(!/^[a-f0-9]{16}$/.test(run))return;
    for(const provider of ['gemini','groq'] as const){
+    if(env.AUREX_CHECK_PROVIDER && env.AUREX_CHECK_PROVIDER!==provider)continue;
     const config=provider==='gemini'?{geminiKey:options.geminiKey,geminiModel:options.geminiModel}:{groqKey:options.groqKey,groqModel:options.groqModel};
-    let code=0,passed=false,attempted=false;
+    let reason="unknown",code=0,passed=false,attempted=false;
     try{
      const client=reasoning(config,async kind=>{
       attempted=await reserve(kind,run+'-'+kind);
       return attempted;
-     },fetch,value=>{code=value});
+     },fetch,(value,label)=>{code=value;reason=label});
      const answer=await client.respond([{role:'user',content:'Reply with only the digits for 17 plus 25.'}]);
      passed=answer.trim()==='42';
     }catch{ /* Never log provider payloads or errors. */ }
-    app.log.info('Synthetic AI check '+provider+' '+(attempted?(passed?'passed':'failed'):'skipped')+' HTTP '+code);
+    app.log.info('Synthetic AI check '+provider+' '+(attempted?(passed?'passed':'failed'):'skipped')+' HTTP '+code+(passed?'':' '+reason));
    }
   }
  };
