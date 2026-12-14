@@ -25,7 +25,7 @@ export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;
  let requested=false;
  app.addHook('onResponse',async (req,res)=>{
   if(res.statusCode>=400)return;
-  if(req.method==='POST'&&['/api/v1/tasks','/api/v1/executor/resume'].includes(req.routeOptions.url??'')){
+  if(req.method==='POST'&&['/api/v1/tasks','/api/v1/tasks/:id/cancel','/api/v1/executor/resume'].includes(req.routeOptions.url??'')){
    if(active)requested=true;
    else {if(timer)clearTimeout(timer);schedule(0);}
   }
@@ -57,6 +57,15 @@ export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;
   ownerId,action:'task.interrupted',details:{taskId:row.id}
  })));
  if(state?.paused)return;
+ const blocked=await tx.update(tasks).set({
+  status:'failed',payload:sql`jsonb_build_object('input',${tasks.payload},'error','Prerequisite failed or was cancelled.')`
+ }).where(and(eq(tasks.ownerId,ownerId),eq(tasks.status,'pending'),
+  sql`exists(select 1 from tasks parent where parent."ownerId"=${ownerId} and parent.id::text=("tasks"."payload"->>'dependsOn') and parent.status in ('cancelled','failed'))`))
+  .returning({id:tasks.id});
+ if(blocked.length){
+  requested=true;
+  await tx.insert(auditEvents).values(blocked.map(row=>({ownerId,action:'task.blocked',details:{taskId:row.id}})));
+ }
  const day=new Date();day.setUTCHours(0,0,0,0);
  const [usage]=await tx.select({total:count()}).from(auditEvents).where(and(eq(auditEvents.ownerId,ownerId),eq(auditEvents.action,'task.claimed'),gte(auditEvents.createdAt,day)));
  if((usage?.total??0)>=config.dailyLimit){
@@ -65,10 +74,11 @@ export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;
  }
  const due=sql`coalesce((${tasks.payload}->>'runAt')::timestamptz,${tasks.createdAt})`;
  const eligible=and(eq(tasks.ownerId,ownerId),eq(tasks.status,'pending'),
+  sql`(${tasks.payload}->>'dependsOn' is null or exists(select 1 from tasks parent where parent."ownerId"=${ownerId} and parent.id::text=("tasks"."payload"->>'dependsOn') and parent.status='succeeded'))`,
   config.provider?undefined:sql`lower(split_part(${tasks.payload}->>'title',' ',1)) in ('/calc','/margin')`
  );
  const [candidate]=await tx.select().from(tasks).where(and(eligible,sql`${due} <= now()`))
-  .orderBy(asc(due),asc(tasks.id)).limit(1).for('update',{skipLocked:true});
+  .orderBy(sql`case ${tasks.payload}->>'priority' when 'high' then 0 when 'low' then 2 else 1 end`,asc(due),asc(tasks.id)).limit(1).for('update',{skipLocked:true});
  if(!candidate){
   const [wake]=await tx.select({delay:sql<number>`extract(epoch from (min(${due})-now()))*1000`})
    .from(tasks).where(eligible);

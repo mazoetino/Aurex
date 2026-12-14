@@ -170,3 +170,38 @@ test('owner memory survives restart, isolates claims, guards revisions and expir
  assert.deepEqual((await call('search',{query:''})).json().entries,[]);
  assert.equal((await pool.query('select id from knowledge where "ownerId"=$1',[ownerId])).rowCount,0);
 });
+
+test('priority, request deduplication and prerequisite failure survive worker startup',{skip:!databaseUrl,timeout:20000},async t=>{
+ const pool=new pg.Pool({connectionString:databaseUrl});
+ const ownerId=randomUUID();
+ await pool.query("insert into users(id,name) values ($1,'test')",[ownerId]);
+ const app=Fastify(),config={ownerId,databaseUrl:databaseUrl!,token};
+ registerWorkspace(app,config);
+ const worker=Fastify();
+ t.after(async()=>{await worker.close();await app.close();await pool.end()});
+ const post=(payload:object)=>app.inject({headers,method:'POST',url:'/api/v1/tasks',payload});
+ const item={title:'/calc 2 + 3',requestId:randomUUID(),priority:'low'};
+ const [a,b]=await Promise.all([post(item),post(item)]);
+ const parent=a.json().task.id;
+ assert.equal(b.json().task.id,parent);
+ assert.equal((await post({...item,title:'different'})).statusCode,409);
+ assert.equal((await post({...item,requestId:randomUUID(),dependsOn:randomUUID()})).statusCode,409);
+ const child=(await post({title:'/calc 3 + 4',priority:'high',dependsOn:parent})).json().task.id;
+ const top=(await post({title:'/calc 8 + 1',priority:'high'})).json().task.id;
+ const cancelled=(await post({title:'cancel this'})).json().task.id;
+ const blocked=(await post({title:'/calc 7 + 7',dependsOn:cancelled})).json().task.id;
+ await app.inject({headers,method:'POST',url:'/api/v1/tasks/'+cancelled+'/cancel',payload:{}});
+ registerExecutor(worker,{...config,dailyLimit:3});
+ await worker.ready();
+ for(let i=0;i<80;i++){
+  const rows=(await pool.query('select id,status from tasks where "ownerId"=$1 order by "claimedAt"',[ownerId])).rows;
+  if(rows.filter(r=>r.status==='succeeded').length===3){
+   assert.deepEqual(rows.slice(0,3).map(r=>r.id),[top,parent,child]);
+   assert.equal(rows.find(r=>r.id===blocked).status,'failed');
+   assert.equal((await post(item)).json().task.id,parent);
+   return;
+  }
+  await sleep(120);
+ }
+ assert.fail('worker did not complete eligible tasks');
+});

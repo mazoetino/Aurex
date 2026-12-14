@@ -113,8 +113,10 @@ bind('send',async()=>{
 async function refresh(){
  const {tasks}=await api('tasks');
  el('list').replaceChildren();
+ el('prerequisite').replaceChildren(new Option('No prerequisite',''));
  for(const t of tasks){
   const p=t.payload;
+  if(['pending','running'].includes(t.status))el('prerequisite').add(new Option(p.title,t.id));
   const due=t.status==='pending'&&p.runAt?'After '+new Date(p.runAt).toLocaleString()+'\n':'';
   const node=card('list',t.status+' · '+(p.input||p).title,due+(p.result||p.error||p.description||''));
   const route=(p.input||p).routing;
@@ -134,9 +136,13 @@ async function refresh(){
 }
 bind('jobs',async()=>{panel(true);await refresh()});
 bind('refresh',refresh);
+let submission;
+el('enqueue').addEventListener('input',()=>{submission=undefined});
 bind('enqueue',async()=>{
- await api('tasks',{title:el('title').value,description:el('description').value,agent:el('agent').value,runAt:el('runAt').value?new Date(el('runAt').value).toISOString():undefined});
+ submission??=crypto.randomUUID();
+ await api('tasks',{requestId:submission,priority:el('priority').value,dependsOn:el('prerequisite').value||undefined,title:el('title').value,description:el('description').value,agent:el('agent').value,runAt:el('runAt').value?new Date(el('runAt').value).toISOString():undefined});
  el('enqueue').reset();
+ submission=undefined;
  await refresh();
 },'submit');
 for(const op of ['pause','resume'])bind(op,async()=>{
