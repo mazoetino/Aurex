@@ -41,7 +41,7 @@ class MainActivity : Activity() {
             box.addView(this)
         }
         box.addView(TextView(this).apply { text="A U R E X"; textSize=28f })
-        val host=field("Trusted AUREX HTTPS origin")
+        val host=field("Trusted AUREX HTTPS origin").apply { setText("https://aurex-assistant.onrender.com") }
         val token=field("One-hour companion token").apply {
             inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             importantForAutofill=android.view.View.IMPORTANT_FOR_AUTOFILL_NO
@@ -116,7 +116,7 @@ class MainActivity : Activity() {
             token.text.clear()
             message.text.clear()
             result.text=""
-            host.text.clear()
+            host.setText("https://aurex-assistant.onrender.com")
             if(Build.VERSION.SDK_INT>=30){
                 box.visibility=View.GONE
                 unlock.visibility=View.VISIBLE

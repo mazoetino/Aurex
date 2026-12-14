@@ -6,6 +6,7 @@ fn main() {
             .title("AUREX").inner_size(900.0, 740.0)
             .on_navigation(|url| {
                 matches!(url.host_str(), Some("tauri.localhost")) ||
+                (url.scheme()=="https" && url.host_str()==Some("aurex-assistant.onrender.com") && url.port().is_none() && url.username().is_empty() && url.password().is_none()) ||
                 (url.scheme()=="http" && url.host_str()==Some("127.0.0.1") && url.port()==Some(4000))
             }).build()?;
         Ok(())
