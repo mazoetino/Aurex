@@ -90,8 +90,13 @@ async function say(text){
  if(document.hidden)return;
  const request=rendering=new AbortController();
  try{
-  const res=await fetch('/api/v1/playback',{method:'POST',redirect:'error',cache:'no-store',signal:request.signal,
+  const generate=()=>fetch('/api/v1/playback',{method:'POST',redirect:'error',cache:'no-store',signal:request.signal,
    headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({text:text.slice(0,450)})});
+  let res=await generate();
+  for(let retry=0;res.status===429&&retry<3&&!request.signal.aborted;retry++){
+   await new Promise(resolve=>setTimeout(resolve,800));
+   res=await generate();
+  }
   if(!res.ok||!res.headers.get('content-type')?.startsWith('audio/wav'))throw Error();
   const blob=await res.blob();
   if(request.signal.aborted||document.hidden)return;
