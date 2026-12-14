@@ -1,3 +1,4 @@
+import {DailyChatLimit} from './ai/free.js';
 import {calculate} from './commands.js';
 import {hasDeviceAccess} from './access.js';
 import {createHash,timingSafeEqual} from 'node:crypto';
@@ -27,7 +28,14 @@ export function registerChat(app:FastifyInstance,token:string|undefined,provider
   if(active) return res.code(429).send({error:'Chat busy'});
   active=true;
   try{return {reply:await provider.reply(parsed.data.message)};}
-  catch{return res.code(502).send({error:'Provider unavailable'});}
+  catch(error){
+   if(error instanceof DailyChatLimit){
+    const now=new Date(),reset=new Date(now);
+    reset.setUTCHours(24,0,0,0);
+    return res.code(429).header('Retry-After',Math.ceil((+reset-+now)/1000)).send({error:'Daily chat limit',resetAt:reset.toISOString()});
+   }
+   return res.code(503).send({error:'Provider unavailable'});
+  }
   finally{active=false;}
  });
 }

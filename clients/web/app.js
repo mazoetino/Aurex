@@ -7,6 +7,11 @@ async function api(path,body,method){
   headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},
   body:JSON.stringify(body),signal:AbortSignal.timeout(120000)
  });
+ if(path==='chat'&&res.status===429){
+  const info=await res.json().catch(()=>null);
+  if(info?.resetAt)throw Error('Daily AI limit reached. Resets '+new Date(info.resetAt).toLocaleString()+'. Built-in commands still work.');
+ }
+ if(path==='chat'&&res.status===503)throw Error('AI temporarily unavailable. Try again or use built-in commands.');
  if(!res.ok)throw Error(({401:'Invalid owner token.',409:'The entry changed or already exists. Search and review before editing.',404:'Feature unavailable or item missing.',429:'Busy. Try again shortly.',503:'Check owner and provider configuration.'})[res.status]||'Request failed ('+res.status+').');
  return res.json();
 }

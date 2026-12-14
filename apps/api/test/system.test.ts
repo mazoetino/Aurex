@@ -235,3 +235,27 @@ test('research jobs use the durable queue without leaking user prompts',{skip:!d
  }
  assert.fail('No report');
 });
+
+import {configuredAI} from '../src/ai/free.js';
+import {registerChat} from '../src/chat.js';
+test('diagnostic attempts do not consume chat budget and chat returns a timed 429',{skip:!databaseUrl},async t=>{
+ const db=new pg.Pool({connectionString:databaseUrl}),app=Fastify(),ownerId=randomUUID();
+ t.after(async()=>{await app.close();await db.end()});
+ await db.query("insert into users(id,name) values ($1,'quota')",[ownerId]);
+ await db.query(`insert into audit_events("ownerId",action,details) select $1,'ai.reserved','{"check":"boot"}'::jsonb from generate_series(1,8)`,[ownerId]);
+ let calls=0;
+ const ai=configuredAI(app,{AUREX_FREE_AI_ENABLED:'true',AUREX_OWNER_ID:ownerId,DATABASE_URL:databaseUrl,AUREX_AI_DAILY_LIMIT:'1',GROQ_API_KEY:'fixture',GROQ_MODEL:'test'},async()=>{
+  calls++;
+  return Response.json({choices:[{message:{content:'ok'}}]});
+ })!;
+ registerChat(app,token,{reply:message=>ai.respond([{role:'user',content:message}])});
+ await assert.rejects(ai.diagnostic.respond([{role:'user',content:'test'}]));
+ const post=()=>app.inject({method:'POST',url:'/api/v1/chat',headers,payload:{message:'hello there'}});
+ const responses=await Promise.all([post(),post()]);
+ assert.equal(responses.filter(r=>r.statusCode===200).length,1);
+ const denied=await post();
+ assert.equal(denied.statusCode,429);
+ assert.ok(Number(denied.headers['retry-after'])>0);
+ assert.match(denied.json().resetAt,/T00:00:00.000Z$/);
+ assert.equal(calls,1);
+});

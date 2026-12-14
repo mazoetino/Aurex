@@ -53,7 +53,8 @@ export function reasoning(opts:Options,reserve:(provider:Provider)=>Promise<bool
  }};
 }
 
-export function configuredAI(app:FastifyInstance,env:NodeJS.ProcessEnv){
+export class DailyChatLimit extends Error {}
+export function configuredAI(app:FastifyInstance,env:NodeJS.ProcessEnv,send=fetch){
  if(env.AUREX_FREE_AI_ENABLED!=='true')return;
  const key=z.string().trim().min(1);
  const ownerId=z.string().uuid().parse(env.AUREX_OWNER_ID);
@@ -63,26 +64,28 @@ export function configuredAI(app:FastifyInstance,env:NodeJS.ProcessEnv){
  if(!((options.geminiKey&&options.geminiModel)||(options.groqKey&&options.groqModel)||(options.openrouterKey&&options.openrouterModel&&/^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+:free$/.test(options.openrouterModel))))throw Error('No free reasoning provider configured');
  const {db,close}=connectDatabase(key.parse(env.DATABASE_URL));
  app.addHook('onClose',async()=>{await close()});
- const usage=()=>and(eq(auditEvents.ownerId,ownerId),eq(auditEvents.action,'ai.reserved'),gte(auditEvents.createdAt,sql`date_trunc('day', now(), 'UTC')`));
+ const usage=(diagnostic=false)=>and(diagnostic?sql`${auditEvents.details}->>'check' IS NOT NULL`:sql`${auditEvents.details}->>'check' IS NULL`,eq(auditEvents.ownerId,ownerId),eq(auditEvents.action,'ai.reserved'),gte(auditEvents.createdAt,sql`date_trunc('day', now(), 'UTC')`));
  app.get('/api/v1/usage',async()=>{
   const [row]=await db.select({used:count()}).from(auditEvents).where(usage());
   return {used:row.used,limit,suspended:row.used>=limit};
  });
- const reserve=(provider:Provider,check?:string)=>db.transaction(async tx=>{
+ const reserve=(provider:Provider,check?:string,diagnostic=!!check)=>db.transaction(async tx=>{
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${ownerId}))`);
-  const [row]=await tx.select({used:count()}).from(auditEvents).where(usage());
-  if(row.used>=limit)return false;
+  const [row]=await tx.select({used:count()}).from(auditEvents).where(usage(diagnostic));
+  if(diagnostic&&row.used>=3)return false;
+  if(!diagnostic&&row.used>=limit)throw new DailyChatLimit();
   if(check){
    const previous=await tx.select({id:auditEvents.id}).from(auditEvents).where(and(
     eq(auditEvents.ownerId,ownerId),eq(auditEvents.action,'ai.reserved'),
     sql`${auditEvents.details}->>'check' = ${check}`)).limit(1);
    if(previous.length)return false;
   }
-  await tx.insert(auditEvents).values({ownerId,action:'ai.reserved',details:{provider,check}});
+  await tx.insert(auditEvents).values({ownerId,action:'ai.reserved',details:diagnostic?{provider,check:check??'manual'}:{provider}});
   return true;
  });
  return {
-  ...reasoning(options,reserve),
+  ...reasoning(options,reserve,send),
+  diagnostic:reasoning(options,kind=>reserve(kind,undefined,true),send),
   async verify(run:string){
    if(!/^[a-f0-9]{16}$/.test(run))return;
    for(const provider of ['gemini','groq'] as const){

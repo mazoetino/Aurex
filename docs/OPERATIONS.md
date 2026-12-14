@@ -126,3 +126,7 @@ Leave OpenRouter unset. Confirm /ready, unlock the web workspace, expand Externa
 ## Temporary conversational AI setting
 
 With reviewed providers configured, AUREX_CLOUD_CHAT_ENABLED=true enables ordinary single-message Gemini chat with Groq fallback on the hosted web and paired Android chat endpoint. Set it false and redeploy to disable. No automatic history, memory, device audio, notes or task attachments are sent to the providers. Replies can be spoken by AUREX Piper. Providers may retain submitted content. The server blocks common credential cues, code patterns and standalone strings. It cannot identify arbitrary unlabeled passwords reliably. Never enter passwords into conversation or dictation. Private browser mode keeps free-form questions on the device and fails closed if unavailable.
+
+### Quota incident, 14 December 2026
+
+Eight synthetic reservations and two normal attempts exhausted the shared ten-attempt budget. The chat handler surfaced a generic 502. Count prior audit rows with a non-null check tag separately, cap deployment and manual checks together at three daily, and reserve ten attempts for user AI including fallback. Both reset at midnight UTC. No records are erased. HTTP 429 includes Retry-After and resetAt for daily chat exhaustion.

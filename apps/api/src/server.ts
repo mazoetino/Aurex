@@ -28,7 +28,7 @@ const ai=process.env.AUREX_LOCAL_MODEL ? localReasoning(process.env.AUREX_LOCAL_
 const cloud=configuredAI(app,process.env);
 const providers=adviceProviders(process.env);
 const chatAI=conversation(process.env,cloud);
-if(cloud)registerSyntheticProbe(app,process.env,cloud);
+if(cloud)registerSyntheticProbe(app,process.env,cloud.diagnostic);
 registerAdvice(app,cloud,providers);
 app.get('/api/v1/capabilities',async()=>({
  playback:!!process.env.AUREX_PLAYBACK_MODEL,reasoning:ai?'local':'commands',voice:process.env.AUREX_VOICE_ENABLED==='true',
