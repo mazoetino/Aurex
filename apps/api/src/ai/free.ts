@@ -32,6 +32,10 @@ export function reasoning(opts:Options,reserve:(provider:Provider)=>Promise<bool
      if(Array.isArray(error?.details)&&error.details.some((d:{reason?:string})=>d?.reason==='API_KEY_INVALID'))reason='invalid-key';
      else if(/expired/i.test(String(error?.message)))reason='expired';
      else if(/location/i.test(String(error?.message)))reason='location';
+     else if(/api key|api_key|authentication credential|access token/i.test(String(error?.message)))reason='credential';
+     else if(/not supported|unsupported/i.test(String(error?.message)))reason='unsupported';
+     else if(/model/i.test(String(error?.message)))reason='model';
+     else if(/contents|parts|generation.config|payload|field/i.test(String(error?.message)))reason='body';
      else if(error?.status==='INVALID_ARGUMENT')reason='invalid-argument';
     }
     status(response.status,reason);
@@ -86,6 +90,13 @@ export function configuredAI(app:FastifyInstance,env:NodeJS.ProcessEnv){
     const config=provider==='gemini'?{geminiKey:options.geminiKey,geminiModel:options.geminiModel}:{groqKey:options.groqKey,groqModel:options.groqModel};
     let reason="unknown",code=0,passed=false,attempted=false;
     try{
+     if(provider==='gemini'&&options.geminiKey&&options.geminiModel&&await reserve(provider,run+'-metadata')){
+      const lookup=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(options.geminiModel),{
+       redirect:'error',signal:AbortSignal.timeout(15000),headers:{'x-goog-api-key':options.geminiKey}
+      }).catch(()=>null);
+      app.log.info('Gemini model lookup HTTP '+(lookup?.status??0));
+      await lookup?.body?.cancel();
+     }
      const client=reasoning(config,async kind=>{
       attempted=await reserve(kind,run+'-'+kind);
       return attempted;

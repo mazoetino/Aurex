@@ -122,7 +122,7 @@ with sync_playwright() as p:
    const original=window.fetch;
    window.fetch=async(url,options)=>{
     const result=await original(url,options);
-    if(url==='/api/v1/playback' && result.ok && (await result.clone().blob()).size>44)spokenTexts.push(JSON.parse(options.body).text);
+    if(url==='/api/v1/playback' && result.ok && (await result.clone().blob()).size>44)document.body.dataset.spoken=spokenTexts.push(JSON.parse(options.body).text);
     return result;
    };
   }""")
@@ -142,14 +142,14 @@ with sync_playwright() as p:
   page.click('#listen')
   assert page.get_attribute('.aurex-orb','data-state')=='listening'
   page.evaluate("listener.onresult({results:[[{transcript:'What time is it?'}]]})")
-  page.wait_for_function("spokenTexts.length>=1",timeout=30000)
+  page.wait_for_selector('body[data-spoken="1"]',timeout=30000)
   assert page.evaluate("spokenTexts[0].startsWith('It is ') && listener.stopped")
   page.click('#listen')
   page.evaluate("listener.onresult({results:[[{transcript:'Calculate six times seven.'}]]})")
   assert page.input_value('#message')=='/calc 6 * 7'
   page.click('#send button')
   page.wait_for_selector('#history article:has-text("42")')
-  page.wait_for_function("spokenTexts.length>=2",timeout=30000)
+  page.wait_for_selector('body[data-spoken="2"]',timeout=30000)
   assert page.evaluate("spokenTexts.at(-1).includes('42')")
   page.click('#wake')
   page.evaluate("listener.onresult({results:[[{transcript:'Background chatter'}]]})")

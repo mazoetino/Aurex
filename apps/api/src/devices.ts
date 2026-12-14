@@ -1,7 +1,7 @@
 import {randomBytes,randomUUID,createHash} from 'node:crypto';
 import type {FastifyInstance} from 'fastify';
 const digest=(value:string)=>createHash('sha256').update(value).digest('hex');
-const endpoints=new Set(['GET /api/v1/tasks','POST /api/v1/tasks','POST /api/v1/chat']);
+const endpoints=new Set(['GET /api/v1/tasks','POST /api/v1/tasks','POST /api/v1/chat','POST /api/v1/playback']);
 export function devices(app:FastifyInstance,clock=Date.now){
  const entries=new Map<string,{id:string;expires:number}>();
  const sweep=()=>{for(const [key,row] of entries)if(row.expires<=clock())entries.delete(key)};

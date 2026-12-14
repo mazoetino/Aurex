@@ -47,7 +47,7 @@ class MainActivity : Activity() {
             importantForAutofill=android.view.View.IMPORTANT_FOR_AUTOFILL_NO
         }
         val message=field("Message or task title")
-        speech=Speech(this,box,message)
+        speech=Speech(this,box,message,host,token)
         val result=TextView(this).apply { textSize=17f }
         fun action(label:String,path:String,key:String?) {
             val button=Button(this).apply { text=label }

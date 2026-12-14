@@ -42,3 +42,9 @@ test('paid OpenRouter routes never reserve or send',async()=>{
  const ai=reasoning({openrouterKey:'test',openrouterModel:'vendor/model'},async()=>{throw Error('unexpected reservation')},async()=>{throw Error('unexpected request')});
  await assert.rejects(ai.respond(input),/capacity/);
 });
+test('Gemini diagnostic classifies without logging error content',async()=>{
+ const labels:string[]=[];
+ const ai=reasoning(opts,async()=>true,async()=>Response.json({error:{message:'API key not valid: private',status:'INVALID_ARGUMENT'}},{status:400}),(_,label)=>labels.push(label));
+ await assert.rejects(ai.respond(input),/refused/);
+ assert.deepEqual(labels,['credential']);
+});
