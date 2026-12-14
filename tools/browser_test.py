@@ -4,11 +4,21 @@ with sync_playwright() as p:
  b=p.chromium.launch(args=['--no-sandbox','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
  for width in [390,1280]:
   page=b.new_page(viewport=dict(width=width,height=800))
-  page.set_default_timeout(4000)
-  page.on('pageerror',lambda e: print(e))
+  page.set_default_timeout(6500)
+  errors=[]
+  page.on("pageerror",lambda e:errors.append(e))
   page.goto('http://127.0.0.1:4000/')
+  page.emulate_media(reduced_motion='reduce')
+  page.wait_for_selector('#login canvas')
+  page.screenshot(path=f'preview/login-{width}.png')
   page.fill('#token',os.environ['AUREX_TOKEN'])
   page.click('#login button')
+  page.wait_for_selector('#brief:not(:empty)')
+  page.screenshot(path=f'preview/desk-{width}.png',full_page=True)
+  assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+  page.click('#specialists summary')
+  assert page.locator('#roles article').count()==24
+  page.click('#specialists summary')
   page.click('#vision summary')
   page.evaluate("""()=>{
     window.BarcodeDetector=class {
@@ -105,5 +115,6 @@ with sync_playwright() as p:
   assert page.eval_on_selector('#clip','e => e.files[0].size > 0')
   page.click('#lock')
   page.wait_for_selector('#login')
+  assert not errors,errors
   print('passed',width)
  b.close()

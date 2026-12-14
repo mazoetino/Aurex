@@ -70,3 +70,8 @@ jobs:
             tools/concord/policy.mjs
             tools/concord/*.test.mjs
             tools/concord/package*.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: workspace-previews
+          path: preview/*.png
+          if-no-files-found: error

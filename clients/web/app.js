@@ -56,6 +56,7 @@ bind('login',async()=>{
  for(const c of conversations)el('thread').add(new Option(c.title,c.id));
  for(const name of Object.keys(agents)){
   const option=new Option(name,name);
+  card('roles',name,agents[name].purpose);
   option.title=agents[name].purpose;
   el('agent').add(option);
  }
@@ -66,6 +67,7 @@ bind('login',async()=>{
  el('desk').hidden=false;
  resetLock();
  el('login').hidden=true;
+ updateBrief();
  panel(false);
 },'submit');
 function say(text){
@@ -74,6 +76,7 @@ function say(text){
  if(!voice){hearing.textContent='Install a local English voice for spoken replies.';return}
  const utterance=new SpeechSynthesisUtterance(text.slice(0,2000));
  utterance.voice=voice;
+ utterance.rate=Number(el('pace').value);
  utterance.onstart=()=>setOrb('speaking');
  utterance.onend=()=>{if(orb.dataset.state==='speaking')setOrb('standby')};
  utterance.onerror=e=>{if(orb.dataset.state==='speaking')setOrb('standby');if(!['interrupted','canceled'].includes(e.error))hearing.textContent='Playback failed. Check device speech settings.'};
@@ -346,9 +349,8 @@ async function greet(){
  const rows=await lookup('preferred greeting name');
  const name=rows.find(r=>r.topic==='preferred greeting name'&&r.category==='personal'&&r.provenance==='owner')?.content;
  const hour=new Date().getHours();
- const greeting=document.createElement('h2');
+ const greeting=el('welcome');
  greeting.textContent='Good '+(hour<12?'morning':hour<18?'afternoon':'evening')+(name?', '+name.slice(0,50):'')+'.';
- el('desk').prepend(greeting);
 }
 for(const category of 'personal business working semantic episodic procedural research conversation decision outcome'.split(' ')){
  el('category').add(new Option(category,category));
@@ -474,7 +476,77 @@ const orb=document.querySelector('.aurex-orb');
 function setOrb(state){
  orb.dataset.state=navigator.onLine?state:'offline';
  orb.title=orb.dataset.state;
+ el('activity').textContent=orb.dataset.state.toUpperCase();
 }
 window.addEventListener('offline',()=>setOrb('offline'));
 window.addEventListener('online',()=>setOrb(session?'listening':busy?'working':'standby'));
 setOrb('standby');
+
+async function updateBrief(){
+ try{
+  const {tasks}=await api('tasks');
+  const pending=tasks.filter(t=>t.status==='pending').length;
+  el('brief').textContent=tasks.length?'Last '+tasks.length+' tasks · '+pending+' pending · '+tasks.filter(t=>t.status==='running').length+' running':'What would you like to do today?';
+ }catch{el('brief').textContent='Task summary unavailable.'}
+}
+for(const d of document.querySelectorAll('aside details')){
+ d.addEventListener('toggle',()=>{
+  if(d.open)for(const other of document.querySelectorAll('aside details'))if(other!==d)other.open=false;
+ });
+}
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+function drawOrb(canvas,time,state){
+ const c=canvas.getContext('2d'),size=canvas.width;
+ if(!c)return;
+ c.setTransform(size/600,0,0,size/600,size/2,size/2);
+ c.clearRect(-300,-300,600,600);
+ const t=time/2100,active=['listening','speaking','working'].includes(state);
+ const glow=c.createRadialGradient(0,0,35,0,0,290);
+ glow.addColorStop(0,'#0d162d');glow.addColorStop(.64,'#1a488055');glow.addColorStop(1,'#13194000');
+ c.fillStyle=glow;c.fillRect(-300,-300,600,600);
+ c.lineWidth=.8;
+ for(const radius of [245,269]){
+  c.strokeStyle='#9bdfff26';c.beginPath();c.arc(0,0,radius,0,7);c.stroke();
+ }
+ for(let i=0;i<120;i++){
+  const a=i*Math.PI/60;
+  const r=i%10?247:254;
+  c.strokeStyle=i%10?'#93ddff3a':'#99edff9a';
+  c.beginPath();c.moveTo(243*Math.cos(a),243*Math.sin(a));c.lineTo(r*Math.cos(a),r*Math.sin(a));c.stroke();
+ }
+ const palette=c.createLinearGradient(-165,-170,160,170);
+ const colors=state==='offline'?['#788392','#b7ccda','#6886a1']:state==='error'?['#ff9cbe','#ffcc94','#bf6a9e']:['#90fff1','#2abfff','#ab83ff'];
+ colors.forEach((v,i)=>palette.addColorStop(i/2,v));
+ c.strokeStyle=palette;c.globalCompositeOperation='lighter';
+ for(let j=0;j<64;j++){
+  const k=j/63*Math.PI*2;
+  c.globalAlpha=.33+.2*Math.cos(k+t);
+  c.lineWidth=1.25;
+  c.beginPath();
+  for(let i=0;i<=180;i++){
+   const a=i*Math.PI/90;
+   const r=159+40*Math.sin(3*a+k+t)+16*Math.cos(2*a-k+t*.7)+(active?14:6)*Math.sin(6*a+2*k+t*2);
+   const x=r*Math.cos(a),y=r*Math.sin(a);
+   if(!i)c.moveTo(x,y);else c.lineTo(x,y);
+  }
+  c.closePath();c.stroke();
+ }
+ c.globalAlpha=1;c.globalCompositeOperation='source-over';
+ for(let i=0;i<5;i++){
+  const h=10+Math.abs(Math.sin(i*1.4+t*3))*(active?55:22);
+  c.fillStyle='#bef7ff';c.beginPath();c.roundRect(i*13-29,-h/2,6,h,3);c.fill();
+ }
+}
+let lastFrame='';
+function paint(){
+ if(document.hidden)return;
+ const locked=!el('login').hidden,state=locked?'standby':orb.dataset.state;
+ const canvas=locked?document.querySelector('.art canvas'):orb.firstElementChild;
+ if(!locked&&el('talk').hidden)return;
+ const key=String(locked)+state;
+ if(reduced.matches&&lastFrame===key)return;
+ lastFrame=key;
+ drawOrb(canvas,reduced.matches?0:performance.now(),state);
+}
+paint();
+setInterval(paint,navigator.hardwareConcurrency<=4?160:90);
