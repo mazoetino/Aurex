@@ -1,6 +1,11 @@
 package org.aurex.assistant
 
 import android.app.Activity
+import android.hardware.biometrics.BiometricPrompt
+import android.hardware.biometrics.BiometricManager.Authenticators
+import android.os.Build
+import android.os.CancellationSignal
+import android.view.View
 import android.os.Bundle
 import android.view.WindowManager
 import android.widget.*
@@ -11,7 +16,18 @@ import org.json.JSONObject
 import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
+    private lateinit var lockScreen:()->Unit
+    private var prompt:CancellationSignal?=null
+    override fun onStop(){
+        prompt?.cancel()
+        prompt=null
+        lockScreen()
+        super.onStop()
+    }
     private var generation = 0
+    private lateinit var speech:Speech
+    override fun onPause(){speech.stop();super.onPause()}
+    override fun onDestroy(){generation++;speech.close();super.onDestroy()}
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -31,6 +47,7 @@ class MainActivity : Activity() {
             importantForAutofill=android.view.View.IMPORTANT_FOR_AUTOFILL_NO
         }
         val message=field("Message or task title")
+        speech=Speech(this,box,message)
         val result=TextView(this).apply { textSize=17f }
         fun action(label:String,path:String,key:String?) {
             val button=Button(this).apply { text=label }
@@ -79,7 +96,7 @@ class MainActivity : Activity() {
                     }.getOrDefault("Connection unavailable")
                     runOnUiThread {
                         button.isEnabled=true
-                        if(current==generation) result.text=output
+                        if(current==generation){result.text=output;if(key=="message")speech.speak(output)}
                     }
                 }
             }
@@ -87,11 +104,50 @@ class MainActivity : Activity() {
         action("Send single message","chat","message")
         action("Queue task","tasks","title")
         action("View tasks","tasks",null)
+        val unlock=Button(this).apply { text="Unlock with device security" }
+        val gate=LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL
+            addView(unlock)
+            addView(box)
+        }
+        lockScreen={
+            speech.stop()
+            generation++
+            token.text.clear()
+            message.text.clear()
+            result.text=""
+            host.text.clear()
+            if(Build.VERSION.SDK_INT>=30){
+                box.visibility=View.GONE
+                unlock.visibility=View.VISIBLE
+            }else unlock.visibility=View.GONE
+        }
+        unlock.setOnClickListener {
+            if(Build.VERSION.SDK_INT>=30 && prompt==null){
+                val signal=CancellationSignal()
+                prompt=signal
+                BiometricPrompt.Builder(this)
+                    .setTitle("Unlock AUREX on this device")
+                    .setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL)
+                    .build().authenticate(signal,mainExecutor,object:BiometricPrompt.AuthenticationCallback(){
+                        override fun onAuthenticationSucceeded(result:BiometricPrompt.AuthenticationResult){
+                            if(prompt!==signal || signal.isCanceled)return
+                            prompt=null
+                            unlock.visibility=View.GONE
+                            box.visibility=View.VISIBLE
+                        }
+                        override fun onAuthenticationError(errorCode:Int,errString:CharSequence){
+                            if(prompt===signal){prompt=null;unlock.text="Retry device unlock · "+errString}
+                        }
+                    })
+            }
+        }
         box.addView(Button(this).apply {
             text="Lock"
-            setOnClickListener { generation++; token.text.clear(); message.text.clear(); result.text="" }
+            setOnClickListener { lockScreen() }
         })
         box.addView(result)
-        setContentView(ScrollView(this).apply { addView(box) })
+        lockScreen()
+        setContentView(ScrollView(this).apply { addView(gate) })
     }
 }
