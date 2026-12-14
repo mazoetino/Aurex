@@ -101,3 +101,11 @@ The SHA-256 values below identify GitHub artifact archives. They do not certify 
 | [Linux AMD64 container](https://github.com/mazoetino/Aurex/actions/runs/49152147329/artifacts/16692098350) | 88ab935ebedad7ca587c3e8a895eb08f68e69e4e155d98dfce99183a8a3f073f |
 
 For the container, extract the archive, verify the inner file with `sha256sum -c SHA256SUMS`, then use `docker load -i aurex-linux-amd64.tar.gz`. Migrate and provision the dedicated database first. Use a private environment file with HOST=0.0.0.0 and a database endpoint reachable from the container. Bind the host port only to loopback with `docker run --rm --env-file /protected/aurex.env -p 127.0.0.1:4000:4000 aurex:test`. Stop the container before switching to another local backend.
+
+## Free hosting policy · 14 December 2026
+
+The owner accepts delayed tasks on Render Free. Do not enable a paid plan or use background ping traffic to keep the service awake. Treat schedules as earliest start times. Pending tasks survive sleep in PostgreSQL and the worker checks them when the service starts again. Never depend on this system for time-critical actions.
+
+Use GET /health for process liveness and GET /ready for database readiness. The latter caches its result for 15 seconds and checks the owner and runtime permissions. It exposes no personal data. If readiness fails, review the service deployment and database privileges before retrying. Do not paste logs containing credentials into chat. Disconnect individual companions from Connected devices. Sessions also expire after one hour or when the service restarts.
+
+Runtime audits now cover the API and optional Concord connector. The first scan blocked the release for Drizzle ORM and Zod advisories. The upgrade targets drizzle-orm 0.45.4 and Zod 4.6.7. Require both the audit and integration jobs to pass. Signing, separate encrypted backup custody and physical device tests remain release gates.
