@@ -3,15 +3,10 @@ import {adviceProviders} from './advice.js';
 
 export function protectedInput(input:string,secrets:readonly string[]){
  const text=input.normalize('NFKC').replace(/[\p{Cf}\p{Mn}]/gu,'').trim();
- // Match credential disclosures, not message length, punctuation or standalone numbers.
- const label=String.raw`(?:p[\s_-]*[a4][\s_-]*s[\s_-]*s[\s_-]*w[\s_-]*[o0][\s_-]*r[\s_-]*d|passwd|pwd|pswd|pass[ _-]?(?:phrase|code)|(?:api|secret|access|private)[ _-]?key|access[ _-]?token|(?:security|verification|one.time|auth)[ _-]?code|(?:seed|recovery)[ _-]?phrase|otp|pin|cvv|token|secret)`;
- const assignment=new RegExp(String.raw`\b${label}\b\s*(?:[:=]|(?:is|was)\b)\s*\S`,'i');
- return secrets.some(s=>s.length>=8&&text.includes(s))||
-  assignment.test(text)||
-  /\b(?:my|the|your)\s+(?:password|passphrase|passwd|passcode)\s+(?!reset\b|manager\b|policy\b|requirements?\b|security\b|for\b|on\b)\S+/i.test(text)||
-  /\b(?:pin|otp|cvv|verification code|passcode|authentication code)\s+\d{3,10}\b/i.test(text)||
-  /\bbearer\s+[\w.-]+|:\/\/[^\s/]+:[^\s/]+@|(?:sk-|gsk_|ghp_|AIza)[\w-]{8,}|-----BEGIN [A-Z ]*PRIVATE KEY-----/i.test(text)||
-  /(?:^|\s)(?=\S*[a-z])(?=\S*[A-Z])(?=\S*\d)[a-zA-Z0-9]*[!@#$%^&*][a-zA-Z0-9!@#$%^&*]{3,}(?:\s|$)/.test(text);
+ // Protect service credentials without guessing passwords from ordinary text.
+ return secrets.some(s=>s.length>=8&&(input.includes(s)||text.includes(s)))||
+  /\b(?:otp|verification code|api[ _-]?key|access[ _-]?token)\s*(?:[:=]|is\b)\s*\S/i.test(text)||
+  /\bbearer\s+[\w.-]+|(?:sk-|gsk_|ghp_|AIza)[\w-]{8,}|-----BEGIN [A-Z ]*PRIVATE KEY-----/i.test(text);
 }
 export function conversation(env:NodeJS.ProcessEnv,cloud?:AIProvider){
  if(!cloud||env.AUREX_CLOUD_CHAT_ENABLED!=='true'||!adviceProviders(env).length)return;

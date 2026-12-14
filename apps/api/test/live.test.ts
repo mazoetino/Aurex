@@ -18,11 +18,13 @@ test('Live is owner scoped, checks every prior turn and requires explicit frame 
  assert.equal((await post({jpeg,consent:true},{authorization:'Bearer '+device})).statusCode,401);
  for(const payload of [{jpeg},{jpeg,consent:false},{jpeg:'bad',consent:true},{message,history:Array(4).fill(safe)}])
   assert.equal((await post(payload)).statusCode,400);
- assert.equal((await post({message:'password is here',history:[]})).statusCode,422);
+ assert.equal((await post({message:key,history:[]})).statusCode,422);
  assert.equal(calls.length,0);
  assert.equal((await post({message,history:[safe,{...safe,question:'my password is red'},{...safe,answer:'Bearer private'}]})).statusCode,200);
  assert.match(calls[0],/landed cost/);
- assert.doesNotMatch(calls[0],/password|Bearer private/);
+ assert.match(calls[0],/my password is red/);
+ assert.ok(!calls[0].includes(key));
+ assert.doesNotMatch(calls[0],/Bearer private/);
  assert.equal((await post({jpeg,consent:true})).json().reply,'scene');
  assert.equal(calls[1],jpeg);
 });

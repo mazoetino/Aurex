@@ -23,6 +23,8 @@ export function registerChat(app:FastifyInstance,token:string|undefined,provider
   if(!token || !hasDeviceAccess(req)&& !timingSafeEqual(digest(req.headers.authorization??''),digest('Bearer '+token))) return res.code(401).send({error:'Unauthorized'});
   const parsed=z.object({message:z.string().trim().min(1).max(4000)}).strict().safeParse(req.body);
   if(!parsed.success) return res.code(400).send({error:'Invalid message'});
+  const sessionKey=req.headers.authorization?.slice(7);
+  if(sessionKey&&parsed.data.message.includes(sessionKey))return res.code(422).send({error:'Remove the AUREX session key.'});
   if(parsed.data.message.startsWith('/'))return {reply:calculate(parsed.data.message)??'Use /calc or /margin. Notes require a web conversation.'};
   if(!provider) return res.code(503).send({error:'Provider not configured'});
   if(active) return res.code(429).send({error:'Chat busy'});
