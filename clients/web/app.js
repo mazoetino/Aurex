@@ -981,6 +981,8 @@ function closeLive(){
 
  pauseLive('Ready');
  liveHistory.length=0;
+ memoryCursor=null;
+ el('readMemory').checked=false;
  clearModel();
  discardFrame();
  el('handsFree').checked=false;
@@ -1041,6 +1043,49 @@ liveButton.onclick=()=>{
  if(first)liveSpeak(el('welcome').textContent,id);
  else liveListen(id);
 };
+let memoryCursor=null;
+el('readMemory').onchange=()=>{
+ if(!el('readMemory').checked&&memoryCursor&&liveActive)pauseLive('Memory audio off · tap to resume');
+};
+async function recallLive(text,id){
+ const words=text.trim().replace(/^aurex[, ]+/i,'').replace(/[?!.]+$/,'').trim();
+ const search=words.match(/^(?:recall|what do you (?:remember|know) about|remembered facts about|search my memory for)(?: +(.*))?$/i);
+ const date=/^when was (?:that|it|this) (?:saved|updated)$/i.test(words);
+ const source=/^where did (?:that|this) come from$/i.test(words);
+ const next=/^(?:next memory|what else do you remember)$/i.test(words);
+ const repeat=/^(?:repeat that memory|read that memory)$/i.test(words);
+ if(!search&&!date&&!source&&!next&&!repeat){memoryCursor=null;return false}
+ const previous=search?null:memoryCursor;
+ const query=search?search[1]?.trim():previous?.query;
+ function show(answer){
+  if(!liveActive||id!==liveEpoch)return true;
+  if(el('readMemory').checked)liveSpeak(answer,id);
+  else{
+   el('liveWords').textContent=answer;
+   pauseLive('Private memory · tap Resume to continue');
+  }
+  return true;
+ }
+ if(search)memoryCursor=null;
+ if(!query||query.length>160)return show('Say “Recall” followed by a topic of up to 160 characters.');
+ if(el('memory').hidden)return show('Saved memory is unavailable.');
+ const rows=await lookup(query);
+ if(!liveActive||id!==liveEpoch)return true;
+ const index=previous?rows.findIndex(row=>row.id===previous.id):0;
+ if(index<0||!rows.length){
+  memoryCursor=null;
+  return show('No active memory found for that topic.');
+ }
+ const row=rows[index+Number(next&&!!previous)];
+ if(!row)return show('That was the last matching memory.');
+ memoryCursor={query,id:row.id};
+ const label=({owner:'You told me',assumption:'Unconfirmed assumption',observation:'Observation',outdated:'Outdated information'})[row.provenance]??'Unverified';
+ const updated=new Date(row.updatedAt).toLocaleDateString('en-GB',{timeZone:'Africa/Harare',dateStyle:'long'});
+ if(date)return show('I last updated “'+row.topic+'” on '+updated+'.');
+ if(source)return show('Source for “'+row.topic+'” — '+label+'.');
+ const detail=row.content.length>300?row.content.slice(0,300)+'… Open My memory for the rest.':row.content;
+ return show(label+' · '+row.topic+' — '+detail);
+}
 async function liveTurn(text){
  const id=++liveEpoch;
  if(/^(end call|stop listening|goodbye)( aurex)?[.!]?$/i.test(text)){closeLive();return}
@@ -1049,6 +1094,9 @@ async function liveTurn(text){
  liveButton.textContent='Interrupt';
  setOrb('working');
  try{
+  if(!identityQuestion(text)&&await recallLive(text,id))return;
+  if(id!==liveEpoch||!liveActive)return;
+  memoryCursor=null;
   const {draft,reply}=interpret(text);
   if(identityQuestion(text)){
    const name=await greetingName();

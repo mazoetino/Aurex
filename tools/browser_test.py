@@ -187,6 +187,26 @@ with sync_playwright() as p:
   assert page.evaluate("spokenTexts.includes('I can calculate a margin, list your tasks or save a note.')")
   page.wait_for_selector('#liveState:text-is("Listening")',timeout=30000)
   assert page.evaluate("spokenTexts.at(-1).startsWith('Try')")
+  def memory(op,data):
+   result=page.request.post('http://127.0.0.1:4000/api/v1/knowledge/'+op,headers={'Authorization':'Bearer '+os.environ['AUREX_TOKEN']},data=data)
+   assert result.ok
+   return result.json()
+  sample=dict(topic='orchard',category='personal',content='Blue pears',provenance='assumption',days=1,consent=True)
+  entry=memory('save',sample)['entry']
+  def ref(entry):
+   return dict(id=entry['id'],revision=entry['revision'])
+  def recall(phrase,expected):
+   page.evaluate("phrase=>listener.onresult({results:[[{transcript:phrase}]]})",phrase)
+   page.wait_for_selector('#liveWords:has-text("'+expected+'")')
+   assert page.evaluate('listener.stopped && !spokenTexts.some(s=>s.includes("pears"))')
+   page.click('#liveStart')
+   page.wait_for_selector('#liveState:text-is("Listening")')
+  recall('AUREX, recall orchard','Unconfirmed assumption')
+  recall('When was that saved?','last updated')
+  entry=memory('correct',dict(sample,**ref(entry),content='Green pears'))['entry']
+  recall('Repeat that memory','Green pears')
+  memory('forget',ref(entry))
+  recall('Repeat that memory','No active memory')
   page.evaluate("listener.onresult({results:[[{transcript:'Hello'}]]})")
   page.wait_for_selector('#liveState:has-text("mic on for")',timeout=30000)
   page.evaluate("listener.onresult({results:[[{transcript:'AUREX end call'}]]})")
