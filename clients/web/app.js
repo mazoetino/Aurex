@@ -1066,11 +1066,14 @@ function listenForInterrupt(){
   r.continuous=true;
   r.onresult=e=>{
    if(interruption!==r||!liveActive)return;
-   const phrase=e.results[e.resultIndex??0]?.[0]?.transcript??'';
-   if(/^aurex[, ]+(stop|pause|interrupt)[.!?]?$/i.test(phrase.trim())){
-    stopInterrupt();
-    endVoice();
-    liveListen(++liveEpoch);
+   const result=e.results[e.resultIndex??0];
+   if(!result||result.isFinal===false)return;
+   const command=/^aurex[, ]+(stop|pause|interrupt|end call)[.!?]?$/i.exec(result[0]?.transcript?.trim()??'');
+   if(!command)return;
+   switch(command[1].toLowerCase()){
+    case 'end call':closeLive();return;
+    case 'pause':pauseLive('Paused · microphone off');return;
+    default:endVoice();liveListen(++liveEpoch);
    }
   };
   r.onend=r.onerror=()=>{if(interruption===r){interruption=null;el('liveState').textContent='Speaking'}};
