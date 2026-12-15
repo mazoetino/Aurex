@@ -177,7 +177,7 @@ with sync_playwright() as p:
   }''')
   assert page.evaluate('!listener.stopped')
   page.evaluate("listener.onresult({results:[[{transcript:'AUREX, pause.'}]]})")
-  assert page.inner_text('#liveState')=='Paused · microphone off' and page.evaluate('listener.stopped')
+  assert page.text_content('#liveState')=='Paused · microphone off' and page.evaluate('listener.stopped')
   page.click('#liveStart')
   page.wait_for_selector('#liveState:text-is("Listening")')
   page.evaluate("oldMic.onresult({results:[[{transcript:'AUREX end call'}]]})")
