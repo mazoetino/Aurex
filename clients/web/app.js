@@ -115,30 +115,63 @@ function stopPlayback(){
  if(playing){playing.pause();URL.revokeObjectURL(playing.src);playing=null}
  if(orb.dataset.state==='speaking')setOrb('standby');
 }
+function speechParts(text,liveReply){
+ const full=text.slice(0,450);
+ if(!liveReply||full.length<80||!Intl.Segmenter)return [full];
+ const first=new Intl.Segmenter('en',{granularity:'sentence'}).segment(full)[Symbol.iterator]().next().value?.segment;
+ if(!first||first.length<24||full.length-first.length<20||first.length>full.length*0.75)return [full];
+ return [first.trimEnd(),full.slice(first.length)];
+}
 async function say(text,finished){
  stopPlayback();
  if(document.hidden)return;
  const request=rendering=new AbortController();
- try{
+ async function synthesize(text){
   const generate=()=>fetch('/api/v1/playback',{method:'POST',redirect:'error',cache:'no-store',signal:request.signal,
-   headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({text:text.slice(0,450)})});
+   headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({text})});
   let res=await generate();
   for(let retry=0;res.status===429&&retry<3&&!request.signal.aborted;retry++){
    await new Promise(resolve=>setTimeout(resolve,800));
    res=await generate();
   }
   if(!res.ok||!res.headers.get('content-type')?.startsWith('audio/wav'))throw Error();
-  const blob=await res.blob();
+  return res.blob();
+ }
+ function fail(){
+  if(request.signal.aborted)return;
+  stopPlayback();
+  if(finished)pauseLive('Playback unavailable. Tap to resume.');
+  hearing.textContent='Voice unavailable. Tap Read last reply to try again.';
+ }
+ async function play(blob,rest){
   if(request.signal.aborted||document.hidden)return;
+  if(!blob)throw Error();
   const audio=playing=new Audio(URL.createObjectURL(blob));
   audio.playbackRate=Number(el('pace').value);
-  audio.onended=()=>{if(audio===playing){stopPlayback();finished?.()}};
-  audio.onerror=()=>{if(audio===playing){stopPlayback();if(finished)pauseLive('Playback failed. Tap to resume.')}};
+  const next=rest?synthesize(rest).catch(()=>null):null;
+  audio.onended=async()=>{
+   if(audio!==playing)return;
+   if(!next){stopPlayback();finished?.();return}
+   URL.revokeObjectURL(audio.src);
+   playing=null;
+   setOrb('working');
+   el('liveState').textContent=interruption?'Preparing voice · mic on for “AUREX stop”':'Preparing voice';
+   try{await play(await next)}catch{fail()}
+  };
+  audio.onerror=()=>{if(audio===playing)fail()};
   await audio.play();
-  if(playing===audio){setOrb('speaking');if(finished){el('liveState').textContent='Speaking';listenForInterrupt()}}
- }catch{
-  if(!request.signal.aborted){stopPlayback();if(finished)pauseLive('Playback unavailable. Tap to resume.');hearing.textContent='Voice unavailable. Tap Read last reply to try again.'}
+  if(playing===audio){
+   setOrb('speaking');
+   if(finished){
+    el('liveState').textContent=interruption?'Speaking · mic on for “AUREX stop”':'Speaking';
+    if(!interruption)listenForInterrupt();
+   }
+  }
  }
+ try{
+  const [first,rest]=speechParts(text,!!finished);
+  await play(await synthesize(first),rest);
+ }catch{fail()}
 }
 el('aloud').onchange=()=>{if(!el('aloud').checked)stopPlayback()};
 async function historyView(){
@@ -1076,7 +1109,7 @@ function listenForInterrupt(){
     default:endVoice();liveListen(++liveEpoch);
    }
   };
-  r.onend=r.onerror=()=>{if(interruption===r){interruption=null;el('liveState').textContent='Speaking'}};
+  r.onend=r.onerror=()=>{if(interruption===r){interruption=null;el('liveState').textContent=playing?'Speaking':'Preparing voice'}};
   interruption=r;
   r.start();
   el('liveState').textContent='Speaking · mic on for “AUREX stop”';
@@ -1084,7 +1117,7 @@ function listenForInterrupt(){
 }
 el('handsFree').onchange=()=>{
  if(el('handsFree').checked)listenForInterrupt();
- else{stopInterrupt();if(playing)el('liveState').textContent='Speaking'}
+ else{stopInterrupt();if(rendering)el('liveState').textContent=playing?'Speaking':'Preparing voice'}
 };
 const frame=el('liveFrame');
 function discardFrame(){
