@@ -1,8 +1,12 @@
+import time
 import os
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
  b=p.chromium.launch(args=['--no-sandbox','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
+ first_run=time.monotonic()
  for width in [390,1280]:
+  # Both viewports share the owner quota. Start desktop in a fresh minute.
+  if width==1280: time.sleep(max(0,62-(time.monotonic()-first_run)))
   page=b.new_page(viewport=dict(width=width,height=800))
   page.set_default_timeout(6500)
   errors=[]
