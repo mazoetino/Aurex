@@ -49,6 +49,12 @@
 <button id="securityRefresh">Refresh report</button><div id="securityReport" role="status"></div>
 <button id="contain">Pause jobs and disconnect companions</button>
 <p id="containResult" role="status"></p>
+<form id="businessReview"><h3>Business security check</h3>
+<p>Enter totals from one business for the last hour. Manual review only. No live connection or automatic changes.</p>
+<label>Access denials<input id="businessDenied" type="number" required min="0" max="1000000"></label>
+<label>Permission changes<input id="businessChanges" type="number" required min="0" max="1000000"></label>
+<label>Failed backups<input id="businessBackups" type="number" required min="0" max="1000000"></label>
+<button>Review counts</button><div id="businessFindings" role="status"></div></form>
 <p>Active work can finish. Owner access remains valid. If compromised, replace the owner token on a trusted device before resuming jobs.</p></details>
 <details id="devices"><summary>Connected devices</summary>
 <p>Pair only with your own AUREX server. This one-hour token permits chat and listing or creating tasks. Keep it private.</p>

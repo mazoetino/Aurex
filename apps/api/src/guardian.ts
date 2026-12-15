@@ -3,13 +3,13 @@ import type {FastifyInstance} from 'fastify';
 import {connectDatabase} from './db/client.js';
 import {auditEvents} from './db/schema.js';
 
-const actions=['guardian.denied','guardian.limited','guardian.disconnected','executor.paused','executor.resumed'];
+const actions=['guardian.scope','guardian.revoked','guardian.denied','guardian.limited','guardian.disconnected','executor.paused','executor.resumed'];
 export function guardian(app:FastifyInstance,url:string,ownerId:string){
  const {db,close}=connectDatabase(url);
  let missed=0;
  const pending=new Set<Promise<void>>();
  app.addHook('onClose',async()=>{await Promise.all(pending);await close()});
- function record(kind:'denied'|'limited'|'disconnected'){
+ function record(kind:'scope'|'revoked'|'denied'|'limited'|'disconnected'){
   if(pending.size>=4){missed++;return}
   const write=db.insert(auditEvents).values({ownerId,action:'guardian.'+kind})
    .then(()=>{}).catch(()=>{missed++;app.log.warn('Guardian audit write unavailable')});

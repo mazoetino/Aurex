@@ -12,3 +12,11 @@ Live counts cover the current and previous 59 minute buckets on this process. Fi
 4. Check trusted backup integrity in an isolated restore environment before recovery. Never restore over live data without approval.
 
 This covers AUREX API access only. External business telemetry, OS monitoring and automatic credential rotation are outside this release.
+
+## Companion session policy
+
+Three authenticated requests outside a companion's scope within 60 seconds flag that session once. Unknown credentials never count toward another session. A misconfigured client can cause an alert. By default existing permissions continue until expiry or manual revocation. Only after owner approval, setting AUREX_GUARDIAN_REVOKE=true and restarting the service enables automatic revocation of that single token. Remove this setting and restart to return to alert-only. Restarting invalidates all in-memory companion sessions. A revoked device needs a new token. The report shows the last session alert since startup and saved history when available.
+
+## Business review
+
+Guardian accepts three manual hourly totals for one business at a time. This owner-only check provides review suggestions, does not retain the submitted counts in Guardian and never contacts the business. Counts are unverified. Do not enter customer records or credentials. No external business is enrolled.

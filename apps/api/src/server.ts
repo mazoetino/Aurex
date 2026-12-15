@@ -25,7 +25,7 @@ registerOperations(app,workspaceProbe(app,process.env.DATABASE_URL,process.env.A
 registerClient(app);
 const securityLog=process.env.DATABASE_URL&&process.env.AUREX_OWNER_ID&&process.env.AUREX_TOKEN?
  guardian(app,process.env.DATABASE_URL,process.env.AUREX_OWNER_ID):undefined;
-const startPublicMonitoring=registerAccess(app,process.env.AUREX_TOKEN,Date.now,securityLog);
+const startPublicMonitoring=registerAccess(app,process.env.AUREX_TOKEN,Date.now,securityLog,process.env.AUREX_GUARDIAN_REVOKE==='true');
 if(process.env.AUREX_PLAYBACK_MODEL)registerPlayback(app,localSpeech('',process.env.AUREX_PLAYBACK_MODEL));
 app.get('/health',async()=>({status:'ok',service:'aurex-api',stage:'preview'}));
 const ai=process.env.AUREX_LOCAL_MODEL ? localReasoning(process.env.AUREX_LOCAL_MODEL) : undefined;

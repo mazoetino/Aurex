@@ -123,6 +123,12 @@ with sync_playwright() as p:
   page.wait_for_selector('#securityReport:has-text("rate limited")')
   page.click('#securityRefresh')
   page.wait_for_selector('#securityReport:has-text("rate limited")')
+  page.fill('#businessDenied','6')
+  page.fill('#businessChanges','1')
+  page.fill('#businessBackups','0')
+  page.click('#businessReview button')
+  page.wait_for_selector('#businessFindings:has-text("permission changes")')
+  assert page.locator('#businessFindings article').count()==2
   page.once('dialog',lambda d:d.dismiss())
   page.click('#contain')
   assert not page.text_content('#containResult')

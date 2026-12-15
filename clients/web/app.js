@@ -872,7 +872,7 @@ async function sessions(){
  el('sessionList').replaceChildren();
  if(!devices.length)el('sessionList').textContent='No active companions.';
  for(const d of devices){
-  const row=card('sessionList','Session '+d.id.slice(0,8),'Expires '+new Date(d.expires).toLocaleTimeString());
+  const row=card('sessionList','Session '+d.id.slice(0,8)+(d.flagged?' · Review access':''),'Expires '+new Date(d.expires).toLocaleTimeString());
   const button=document.createElement('button');
   button.textContent='Disconnect';
   button.id='disconnect-'+d.id;
@@ -897,16 +897,21 @@ async function securityReport(){
   output.textContent='From '+time(report.since)+' to '+time(report.asOf)+' · '+report.denied+' denied · '+report.limited+' rate limited';
   const history=report.history;
   const alert=el('guardianAlert');
-  const triggered=report.repeated||report.limited||history?.events.some(e=>
-   ['guardian.denied','guardian.limited'].includes(e.action)&&Date.parse(e.at)>=report.asOf-86400000);
+  const triggered=report.lastScopeAlert||report.repeated||report.limited||history?.events.some(e=>
+   ['guardian.denied','guardian.limited','guardian.scope','guardian.revoked'].includes(e.action)&&Date.parse(e.at)>=report.asOf-86400000);
   alert.hidden=!(triggered||history?.missed||!history?.available);
   alert.textContent=triggered?'Guardian · Review recent access alerts':'Guardian · Check audit history availability';
+  card('securityReport','Companion protection',report.autoRevoke?'Automatic session revocation enabled.':'Alert only. Requests outside a session’s permissions are always denied.');
+  if(report.lastScopeAlert)card('securityReport','Repeated requests outside permissions · '+new Date(report.lastScopeAlert.at).toLocaleString(),
+   report.lastScopeAlert.revoked?'Guardian revoked the affected session.':'Review flagged sessions in Connected devices. Check for outdated clients before disconnecting.');
   if(report.repeated)card('securityReport','Repeated denials','At least five in one minute. Check for expired tokens and review Connected devices. Revoke unfamiliar sessions.');
   if(report.limited)card('securityReport','Request limit enforced','Review active clients for repeated retries.');
   for(const row of report.recent){
    card('securityReport','Last event at '+time(row.lastAt),row.denied+' requests refused and '+row.limited+' throttled in that minute.');
   }
   const labels={
+   'guardian.scope':'Out-of-scope requests denied · review companion',
+   'guardian.revoked':'Guardian revoked one companion after repeated denials',
    'guardian.denied':'Repeated access attempts refused',
    'guardian.limited':'Request limit enforced',
    'guardian.disconnected':'All companion sessions revoked',
@@ -929,6 +934,15 @@ async function securityReport(){
 }
 el('security').addEventListener('toggle',()=>{if(el('security').open)void securityReport()});
 bind('securityRefresh',securityReport);
+el('businessReview').oninput=()=>el('businessFindings').replaceChildren();
+bind('businessReview',async()=>{
+ el('businessFindings').replaceChildren();
+ const {checks}=await api('security/business-review',{
+  denied:el('businessDenied').valueAsNumber,privilegeChanges:el('businessChanges').valueAsNumber,
+  backupFailures:el('businessBackups').valueAsNumber
+ });
+ for(const check of checks)card('businessFindings','Suggested check',check);
+},'submit');
 el('guardianAlert').onclick=()=>{
  if(el('toolsMenu').getAttribute('aria-expanded')==='false')el('toolsMenu').click();
  el('security').open=true;

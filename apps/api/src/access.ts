@@ -1,3 +1,4 @@
+import {registerBusinessReview} from './business-review.js';
 import type {guardian} from './guardian.js';
 const scoped=new WeakSet<object>();
 export const hasDeviceAccess=(req:object)=>scoped.has(req);
@@ -6,7 +7,7 @@ import {createHash,timingSafeEqual} from 'node:crypto';
 import type {FastifyInstance} from 'fastify';
 const hash=(value:string)=>createHash('sha256').update(value).digest();
 
-export function registerAccess(app:FastifyInstance,token?:string,clock=Date.now,audit?:ReturnType<typeof guardian>){
+export function registerAccess(app:FastifyInstance,token?:string,clock=Date.now,audit?:ReturnType<typeof guardian>,autoRevoke=false){
  const expected=token && token.length>=32 ? hash('Bearer '+token) : undefined;
  let paired:ReturnType<typeof devices>;
  let startedAt=clock();
@@ -47,13 +48,19 @@ export function registerAccess(app:FastifyInstance,token?:string,clock=Date.now,
   if(++requests>120){record('limited');return res.header('Retry-After',Math.ceil((start+60000-now)/1000))
    .code(429).send({error:'Owner request limit reached'})}
  });
- paired=devices(app,clock);
+ registerBusinessReview(app,hasDeviceAccess);
+ let lastScopeAlert:{at:number;revoked:boolean}|undefined;
+ paired=devices(app,clock,{revoke:autoRevoke,notify:revoked=>{
+  lastScopeAlert={at:clock(),revoked};
+  audit?.record(revoked?'revoked':'scope');
+  app.log.warn({event:'companion.scope',revoked},'Repeated companion scope violations');
+ }});
  app.get('/api/v1/security/report',async(req,res)=>{
   if(hasDeviceAccess(req))return res.code(403).send({error:'Owner required'});
   const now=clock(),minute=Math.floor(now/60000);
   expire(minute);
   const rows=[...recent.values()].reverse();
-  return {history:await audit?.history()??null,since:Math.max(startedAt,(minute-59)*60000),asOf:now,
+  return {autoRevoke,lastScopeAlert,history:await audit?.history()??null,since:Math.max(startedAt,(minute-59)*60000),asOf:now,
    denied:rows.reduce((sum,b)=>sum+b.denied,0),limited:rows.reduce((sum,b)=>sum+b.limited,0),
    repeated:rows.some(b=>b.denied>=5),recent:rows.slice(0,5)};
  });
