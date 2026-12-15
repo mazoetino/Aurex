@@ -9,8 +9,8 @@ android {
         applicationId = "org.aurex.assistant"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
     buildTypes {
         getByName("debug") { applicationIdSuffix = ".preview" }
@@ -21,3 +21,11 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
+
+val workspaceAssets = tasks.register<Sync>("workspaceAssets") {
+    from(rootProject.file("../web"))
+    include("index.html","app.js","app.css","icon.svg","manifest.webmanifest")
+    into(layout.buildDirectory.dir("generated/workspaceAssets"))
+}
+android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/workspaceAssets"))
+tasks.named("preBuild").configure { dependsOn(workspaceAssets) }

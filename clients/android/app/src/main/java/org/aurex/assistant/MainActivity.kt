@@ -16,6 +16,47 @@ import org.json.JSONObject
 import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
+    private var web:Workspace?=null
+    private var companion=false
+    private var pendingMedia:android.webkit.PermissionRequest?=null
+    private var permissionInFlight=false
+    private fun releaseWeb(){
+        pendingMedia?.deny()
+        pendingMedia=null
+        val page=web?:return
+        web=null
+        (page.parent as? android.view.ViewGroup)?.removeView(page)
+        page.stopLoading()
+        page.destroy()
+    }
+    private fun requestMedia(request:android.webkit.PermissionRequest,permission:String){
+        if(!unlocked || permissionInFlight || pendingMedia!=null || !hasWindowFocus()){
+            request.deny()
+            return
+        }
+        if(checkSelfPermission(permission)==android.content.pm.PackageManager.PERMISSION_GRANTED){
+            request.grant(request.resources)
+            return
+        }
+        pendingMedia=request
+        permissionInFlight=true
+        requestPermissions(arrayOf(permission),432)
+    }
+    override fun onRequestPermissionsResult(code:Int,permissions:Array<out String>,results:IntArray){
+        super.onRequestPermissionsResult(code,permissions,results)
+        if(code!=432)return
+        permissionInFlight=false
+        val request=pendingMedia?:return
+        pendingMedia=null
+        if(unlocked && web!=null && results.singleOrNull()==android.content.pm.PackageManager.PERMISSION_GRANTED)
+            request.grant(request.resources)
+        else request.deny()
+    }
+    @Suppress("DEPRECATION")
+    @Deprecated("Lock when leaving the workspace")
+    override fun onBackPressed(){
+        if(unlocked)lockScreen() else super.onBackPressed()
+    }
     private lateinit var lockScreen:()->Unit
     private var unlocked=false
     private var awaitingCredential=false
@@ -32,7 +73,7 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode,resultCode,data)
         if(requestCode==431 && awaitingCredential){
             awaitingCredential=false
-            if(resultCode==RESULT_OK && !isFinishing && !isDestroyed)showWorkspace()
+            if(resultCode==RESULT_OK && !isFinishing && !isDestroyed)showWorkspace() else companion=false
         }
     }
     private var prompt:CancellationSignal?=null
@@ -45,7 +86,7 @@ class MainActivity : Activity() {
     private var generation = 0
     private lateinit var speech:Speech
     override fun onPause(){speech.stop();super.onPause()}
-    override fun onDestroy(){idle.removeCallbacks(expire);generation++;speech.close();super.onDestroy()}
+    override fun onDestroy(){releaseWeb();idle.removeCallbacks(expire);generation++;speech.close();super.onDestroy()}
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -126,20 +167,66 @@ class MainActivity : Activity() {
         action("Send single message","chat","message")
         action("Queue task","tasks","title")
         action("View tasks","tasks",null)
-        val unlock=Button(this).apply { text="Unlock with device security" }
+        val root=FrameLayout(this)
+        root.setBackgroundColor(android.graphics.Color.rgb(6,9,20))
+        root.setOnApplyWindowInsetsListener { v, inset ->
+            @Suppress("DEPRECATION")
+            v.setPadding(inset.systemWindowInsetLeft,inset.systemWindowInsetTop,inset.systemWindowInsetRight,inset.systemWindowInsetBottom)
+            inset
+        }
+        val unlock=Button(this).apply {
+            text="Open workspace"
+            isAllCaps=false
+            setTextColor(android.graphics.Color.rgb(6,9,20))
+            backgroundTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(145,237,248))
+        }
+        val alternate=Button(this).apply {
+            text="Companion mode"
+            isAllCaps=false
+            setOnClickListener { companion=true; unlock.performClick() }
+        }
         val gate=LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL
-            addView(unlock)
-            addView(box)
+            gravity=android.view.Gravity.CENTER
+            setPadding(64,48,64,48)
+            addView(TextView(this@MainActivity).apply {
+                text="A U R E X"
+                textSize=25f
+                setTextColor(android.graphics.Color.rgb(145,237,248))
+            })
+            addView(TextView(this@MainActivity).apply {
+                text="Welcome back."
+                textSize=32f
+                setPadding(0,48,0,16)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text="Use your owner token for the full workspace or a one-hour token in Companion mode."
+                gravity=android.view.Gravity.CENTER
+                setTextColor(android.graphics.Color.rgb(160,175,200))
+                setPadding(0,0,0,48)
+            })
+            addView(unlock,LinearLayout.LayoutParams(-1,-2))
+            addView(alternate,LinearLayout.LayoutParams(-1,-2))
         }
+        val nativePanel=ScrollView(this).apply { addView(box) }
+        root.addView(gate)
+        root.addView(nativePanel)
         showWorkspace={
             unlocked=true
-            unlock.visibility=View.GONE
-            box.visibility=View.VISIBLE
+            gate.visibility=View.GONE
+            if(companion)nativePanel.visibility=View.VISIBLE
+            else {
+                val page=Workspace(this,::requestMedia,{if(pendingMedia===it)pendingMedia=null})
+                web=page
+                root.addView(page)
+                page.loadUrl("https://aurex-assistant.onrender.com/")
+            }
             armLock()
         }
         lockScreen={
             unlocked=false
+            releaseWeb()
+            if(!awaitingCredential)companion=false
             armLock()
             speech.stop()
             generation++
@@ -147,10 +234,12 @@ class MainActivity : Activity() {
             message.text.clear()
             result.text=""
             host.setText("https://aurex-assistant.onrender.com")
-            box.visibility=View.GONE
-            unlock.visibility=View.VISIBLE
+            nativePanel.visibility=View.GONE
+            gate.visibility=View.VISIBLE
         }
         unlock.setOnClickListener {
+            val mode=companion
+            companion=false
             if(Build.VERSION.SDK_INT<30){
                 if(awaitingCredential)return@setOnClickListener
                 val manager=getSystemService(android.app.KeyguardManager::class.java)
@@ -160,12 +249,14 @@ class MainActivity : Activity() {
                     unlock.text="Set a device screen lock to use AUREX"
                     return@setOnClickListener
                 }
+                companion=mode
                 awaitingCredential=true
                 try{
                     @Suppress("DEPRECATION")
                     startActivityForResult(intent,431)
                 }catch(e:RuntimeException){
                     awaitingCredential=false
+                    companion=false
                     unlock.text="Device authentication unavailable"
                 }
             }else if(prompt==null){
@@ -178,6 +269,7 @@ class MainActivity : Activity() {
                         override fun onAuthenticationSucceeded(result:BiometricPrompt.AuthenticationResult){
                             if(prompt!==signal || signal.isCanceled)return
                             prompt=null
+                            companion=mode
                             showWorkspace()
                         }
                         override fun onAuthenticationError(errorCode:Int,errString:CharSequence){
@@ -192,6 +284,6 @@ class MainActivity : Activity() {
         })
         box.addView(result)
         lockScreen()
-        setContentView(ScrollView(this).apply { addView(gate) })
+        setContentView(root)
     }
 }

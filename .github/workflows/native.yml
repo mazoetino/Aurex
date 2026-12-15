@@ -2,7 +2,7 @@ name: Native previews
 on:
   workflow_dispatch:
   push:
-    paths: ['tools/release/**','clients/android/**','clients/windows/**','.github/workflows/native.yml']
+    paths: ['clients/web/**','tools/release/**','clients/android/**','clients/windows/**','.github/workflows/native.yml']
 permissions:
   contents: read
 jobs:
@@ -60,6 +60,12 @@ jobs:
       - working-directory: clients/android
         run: |
           gradle --no-daemon assembleDebug lintDebug assembleRelease lintRelease
+          for apk in app/build/outputs/apk/{debug/app-debug,release/app-release-unsigned}.apk; do
+            for file in index.html app.js app.css icon.svg manifest.webmanifest; do
+              unzip -p "$apk" "assets/$file" | cmp - "../web/$file"
+            done
+          done
+          echo 'Both Android packages contain byte-identical web workspace files'
           "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
