@@ -32,7 +32,7 @@
 <label>Open a backup<input type="file" id="archiveFile" accept=".aurex"></label><button id="decrypt">Preview locally</button>
 <button id="dismiss" hidden>Close preview</button><div id="restorable"></div></section>
 <button id="exportMemory">Export unencrypted JSON</button>
-<button id="review">Review patterns and outcomes</button><div id="journal" aria-live="polite"></div>
+<button id="review">Review patterns and outcomes</button><div id="follow" hidden><label>Remind me in AUREX (local time)<input id="followTime" type="datetime-local"></label><button id="scheduleReview">Schedule review</button><p id="followStatus" role="status"></p></div><div id="journal"  aria-live="polite"></div>
 <div id="entries"></div>
 <form id="saveMemory">
 <label>Category<select id="category"></select></label>
@@ -72,7 +72,7 @@
 </details>
 <details><summary>Settings</summary><p id="mode"></p><label><input type="checkbox" id="localChat">Use installed browser AI</label><p>Free-form replies stay on this device. Commands still use your workspace. Requires an installed browser model.</p><label>Speech speed<select id="pace"><option value="0.85">Relaxed</option><option value="0.96" selected>Warm</option><option value="1.2">Brisk</option></select></label><p>Locks after five minutes of inactivity.</p></details></section></aside>
 <section id="talk">
-<div class="hero"><div class="aurex-orb" aria-hidden="true"><canvas width="500" height="500"></canvas></div><small id="activity">STANDBY</small><h1 id="welcome">How can I help?</h1><p id="brief"></p></div>
+<div class="hero"><div class="aurex-orb" aria-hidden="true"><canvas width="500" height="500"></canvas></div><small id="activity">STANDBY</small><h1 id="welcome">How can I help?</h1><p id="brief"></p><button id="insight" hidden></button></div>
 <select id="thread" aria-label="Conversation"><option value="">New conversation</option></select>
 <nav id="quick"><button id="recall" data-command="Recall ">Recall</button><button data-command="/help">Help</button><button data-command="/note ">Save a note</button><button data-command="/notes">My notes</button><button data-command="/margin 80 100">Margin</button><button data-command="/tasks">Task counts</button></nav>
 <div id="history"  aria-live="polite"></div>

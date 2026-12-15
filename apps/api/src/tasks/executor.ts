@@ -9,7 +9,7 @@ import {z} from 'zod';
 import {connectDatabase} from '../db/client.js';
 import {tasks,auditEvents,executorControls} from '../db/schema.js';
 import type {AIProvider} from '../ai/provider.js';
-const payloadSchema=z.object({study:study.optional(),title:z.string().min(1).max(200),description:z.string().max(4000).default(''),agent:agentSchema.default('auto')});
+const payloadSchema=z.object({followUp:z.literal('review').optional(),study:study.optional(),title:z.string().min(1).max(200),description:z.string().max(4000).default(''),agent:agentSchema.default('auto')});
 export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;ownerId:string;provider?:AIProvider;token:string;dailyLimit:number;researchFetch?:typeof fetch}){
  const ownerId=z.string().uuid().parse(config.ownerId);
  const {db,close}=connectDatabase(config.databaseUrl);
@@ -76,7 +76,7 @@ export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;
  const due=sql`coalesce((${tasks.payload}->>'runAt')::timestamptz,${tasks.createdAt})`;
  const eligible=and(eq(tasks.ownerId,ownerId),eq(tasks.status,'pending'),
   sql`(${tasks.payload}->>'dependsOn' is null or exists(select 1 from tasks parent where parent."ownerId"=${ownerId} and parent.id::text=("tasks"."payload"->>'dependsOn') and parent.status='succeeded'))`,
-  config.provider?undefined:sql`(${tasks.payload}->>'study' is not null or lower(split_part(${tasks.payload}->>'title',' ',1)) in ('/calc','/margin'))`
+  config.provider?undefined:sql`(${tasks.payload}->>'study' is not null or ${tasks.payload}->>'followUp'='review' or lower(split_part(${tasks.payload}->>'title',' ',1)) in ('/calc','/margin'))`
  );
  const [candidate]=await tx.select().from(tasks).where(and(eligible,sql`${due} <= now()`))
   .orderBy(sql`case ${tasks.payload}->>'priority' when 'high' then 0 when 'low' then 2 else 1 end`,asc(due),asc(tasks.id)).limit(1).for('update',{skipLocked:true});
@@ -105,7 +105,10 @@ export function registerExecutor(app:FastifyInstance,config:{databaseUrl:string;
  else {
  agent=selectAgent(parsed.data.title,parsed.data.description,parsed.data.agent);
  const builtIn=calculate(parsed.data.title);
- if(parsed.data.study){
+ if(parsed.data.followUp){
+  agent='learning';
+  result='Open My memory and review patterns and outcomes.';
+ }else if(parsed.data.study){
   agent='research';
   try{result=await research(parsed.data.study,config.researchFetch)}
   catch{error='Public source unavailable or inconsistent. No finding recorded.'}

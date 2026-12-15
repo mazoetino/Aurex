@@ -103,6 +103,7 @@ bind('login',async()=>{
  el('desk').hidden=false;
  resetLock();
  el('login').hidden=true;
+ el('follow').hidden=!capabilities.executor;
  updateBrief();
  panel(false);
  paint();
@@ -529,6 +530,8 @@ for(const category of 'personal business working semantic episodic procedural re
 }
 function clearRecall(){
  el('journal').replaceChildren();
+ el('insight').hidden=true;
+ void updateBrief();
  const items=el('history').querySelectorAll('[data-recall]');
  if(!items.length)return;
  items.forEach(item=>item.remove());
@@ -683,9 +686,39 @@ window.addEventListener('offline',()=>setOrb('offline'));
 window.addEventListener('online',()=>setOrb(session?'listening':busy?'working':'standby'));
 setOrb('standby');
 
+el('insight').onclick=()=>{
+ if(el('toolsMenu').getAttribute('aria-expanded')==='false')el('toolsMenu').click();
+ el('memory').open=true;
+ el('review').focus();
+ el('review').click();
+};
+let reviewRequest,briefVersion=0,reviewTimer;
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&!el('desk').hidden&&!el('talk').hidden)void updateBrief();
+});
+el('followTime').oninput=()=>{reviewRequest=undefined};
+bind('scheduleReview',async()=>{
+ const time=new Date(el('followTime').value);
+ if(!(time.getTime()>Date.now()))return el('followStatus').textContent='Choose a future local time.';
+ reviewRequest??=crypto.randomUUID();
+ try{
+  await api('tasks',{title:'Review patterns and outcomes',followUp:'review',requestId:reviewRequest,runAt:time.toISOString()});
+ }catch(error){
+  el('followStatus').textContent='Check Tasks for an existing review before retrying.';
+  throw error;
+ }
+ reviewRequest=undefined;
+ el('followTime').value='';
+ el('followStatus').textContent='Review queued for '+time.toLocaleString()+'. Hosting sleep can delay it. Cancel in Tasks.';
+ await updateBrief();
+});
 async function updateBrief(){
+ const version=++briefVersion;
+ el('insight').hidden=true;
+
  try{
   const {tasks}=await api('tasks');
+  if(version!==briefVersion)return;
   const pending=tasks.filter(t=>t.status==='pending').length;
   const running=tasks.filter(t=>t.status==='running').length;
   const failed=tasks.filter(t=>t.status==='failed').length;
@@ -696,6 +729,27 @@ async function updateBrief(){
   if(failed)summary.push(failed+' to review');
   if(next)summary.push('Next scheduled '+new Date(next.payload.runAt).toLocaleString(undefined,{weekday:'short',hour:'2-digit',minute:'2-digit'}));
   el('brief').textContent=summary.length?(tasks.length===100?'Recent tasks · ':'')+summary.join(' · '):'What would you like to do today?';
+  if(el('memory').hidden)return;
+  const review=tasks.find(t=>(t.payload.input||t.payload).followUp==='review'&&t.status!=='cancelled');
+  clearTimeout(reviewTimer);
+  if(review?.status==='pending'){
+   const delay=Date.parse(review.payload.runAt)-Date.now()+10000;
+   if(delay>0&&delay<2147483647)reviewTimer=setTimeout(()=>{
+    if(!document.hidden&&!el('talk').hidden)void updateBrief();
+   },delay);
+  }
+  const report=await api('learning').catch(()=>null);
+  if(!report||version!==briefVersion)return;
+  const reasons=[];
+  if(review?.status==='succeeded'&&Date.now()-Date.parse(review.payload.completedAt)<86400000)reasons.push('Review due');
+  if(report.proposals.some(p=>p.failed>=2))reasons.push('Repeated failures');
+  if(report.gaps.length)reasons.push('Missing outcomes');
+  if(report.refresh.length)reasons.push('Sources to check');
+  if(report.preferences?.length)reasons.push('Preferences to confirm');
+  if(reasons.length){
+   el('insight').textContent=reasons.slice(0,2).join(' · ')+' — Review';
+   el('insight').hidden=false;
+  }
  }catch{el('brief').textContent='Task summary unavailable.'}
 }
 for(const d of document.querySelectorAll('aside details')){

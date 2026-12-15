@@ -100,11 +100,20 @@ with sync_playwright() as p:
    return result.json()
   preference=dict(category='conversation',content='I prefer brief replies.',provenance='owner',days=2,consent=True)
   evidence=[memory('save',dict(preference,topic=t))['entry'] for t in ('weekly plans','daily reports')]
-  page.click('#review')
+  page.click('#jobs')
+  page.click('#chat')
+  page.click('#insight:has-text("Preferences to confirm")')
   page.click('#journal button:has-text("Review preference")')
   assert page.input_value('#detail')=='I prefer brief replies'
   assert page.input_value('#category')=='personal' and not page.is_checked('#consent')
   page.click('#resetMemory')
+  page.fill('#followTime','2035-12-15T09:00')
+  page.click('#scheduleReview')
+  page.wait_for_selector('#followStatus:has-text("Review queued")')
+  page.click('#jobs')
+  page.click('#list article:has-text("Review patterns and outcomes") button')
+  page.wait_for_selector('#list article:has-text("cancelled"):has-text("Review patterns and outcomes")')
+  page.click('#chat')
   for row in evidence:
    memory('forget',dict(id=row['id'],revision=row['revision']))
   page.click('#review')

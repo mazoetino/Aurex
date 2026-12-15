@@ -263,3 +263,32 @@ test('diagnostic attempts do not consume chat budget and chat returns a timed 42
  assert.equal(usage.resetAt,denied.json().resetAt);
  assert.equal(calls,1);
 });
+
+test('review reminder deduplicates, strips private input and runs without AI',{skip:!databaseUrl,timeout:15000},async t=>{
+ const pool=new pg.Pool({connectionString:databaseUrl});
+ const ownerId=randomUUID(),app=Fastify(),config={ownerId,databaseUrl:databaseUrl!,token};
+ await pool.query("insert into users(id,name) values ($1,'review')",[ownerId]);
+ registerWorkspace(app,config);
+ t.after(async()=>{await app.close();await pool.end()});
+ const payload={title:'/calc 1 + 1',description:'private detail',followUp:'review',requestId:randomUUID(),runAt:new Date(Date.now()+1500).toISOString()};
+ const post=(body:object)=>app.inject({headers,url:'/api/v1/tasks',method:'POST',payload:body});
+ registerExecutor(app,{...config,dailyLimit:2});
+ assert.equal((await post({...payload,runAt:undefined})).statusCode,400);
+ assert.equal((await post({...payload,study:'connectivity'})).statusCode,400);
+ const first=await post(payload);
+ assert.equal(first.statusCode,201);
+ assert.doesNotMatch(first.body,/private detail|calc/);
+ assert.equal((await post(payload)).json().task.id,first.json().task.id);
+ assert.equal((await post({...payload,requestId:randomUUID()})).statusCode,409);
+ for(let i=0;i<80;i++){
+  const {tasks}= (await app.inject({headers,url:'/api/v1/tasks'})).json();
+  assert.equal(tasks.length,1);
+  if(tasks[0].status==='succeeded'){
+   assert.ok(Date.parse(tasks[0].payload.completedAt)>=Date.parse(payload.runAt));
+   assert.match(tasks[0].payload.result,/My memory/);
+   return;
+  }
+  await sleep(120);
+ }
+ assert.fail('Review reminder did not complete');
+});
