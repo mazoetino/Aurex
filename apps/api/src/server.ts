@@ -25,7 +25,7 @@ registerOperations(app,workspaceProbe(app,process.env.DATABASE_URL,process.env.A
 registerClient(app);
 const securityLog=process.env.DATABASE_URL&&process.env.AUREX_OWNER_ID&&process.env.AUREX_TOKEN?
  guardian(app,process.env.DATABASE_URL,process.env.AUREX_OWNER_ID):undefined;
-registerAccess(app,process.env.AUREX_TOKEN,Date.now,securityLog);
+const startPublicMonitoring=registerAccess(app,process.env.AUREX_TOKEN,Date.now,securityLog);
 if(process.env.AUREX_PLAYBACK_MODEL)registerPlayback(app,localSpeech('',process.env.AUREX_PLAYBACK_MODEL));
 app.get('/health',async()=>({status:'ok',service:'aurex-api',stage:'preview'}));
 const ai=process.env.AUREX_LOCAL_MODEL ? localReasoning(process.env.AUREX_LOCAL_MODEL) : undefined;
@@ -61,6 +61,7 @@ if(process.env.DATABASE_URL){
   app.log.info('Workspace startup checks passed');
  }catch(error){await app.close();throw error}
 }
+startPublicMonitoring();
 await app.listen({port:env.PORT,host:env.HOST});
 if(cloud&&process.env.AUREX_FREE_ACCOUNTS_CONFIRMED==="true"&&process.env.AUREX_AI_CHECK_ID)void cloud.verify(process.env.AUREX_AI_CHECK_ID);
 let closing=false;

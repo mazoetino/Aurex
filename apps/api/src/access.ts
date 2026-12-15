@@ -9,7 +9,7 @@ const hash=(value:string)=>createHash('sha256').update(value).digest();
 export function registerAccess(app:FastifyInstance,token?:string,clock=Date.now,audit?:ReturnType<typeof guardian>){
  const expected=token && token.length>=32 ? hash('Bearer '+token) : undefined;
  let paired:ReturnType<typeof devices>;
- const startedAt=clock();
+ let startedAt=clock();
  let start=startedAt,requests=0;
  type Bucket={minute:number;denied:number;limited:number;lastAt:number};
  const recent=new Map<number,Bucket>();
@@ -57,4 +57,6 @@ export function registerAccess(app:FastifyInstance,token?:string,clock=Date.now,
    denied:rows.reduce((sum,b)=>sum+b.denied,0),limited:rows.reduce((sum,b)=>sum+b.limited,0),
    repeated:rows.some(b=>b.denied>=5),recent:rows.slice(0,5)};
  });
+ // Called once before listen(), after the internal access-control probe.
+ return ()=>{recent.clear();startedAt=clock()};
 }
