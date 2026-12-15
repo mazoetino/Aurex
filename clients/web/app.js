@@ -885,6 +885,24 @@ async function sessions(){
  }
 }
 bind('sessions',sessions);
+let securityVersion=0;
+async function securityReport(){
+ const version=++securityVersion,output=el('securityReport');
+ output.textContent='Checking access activity…';
+ try{
+  const report=await api('security/report');
+  if(version!==securityVersion)return;
+  const time=value=>new Date(value).toLocaleTimeString();
+  output.textContent='From '+time(report.since)+' to '+time(report.asOf)+' · '+report.denied+' denied · '+report.limited+' rate limited';
+  if(report.repeated)card('securityReport','Repeated denials','At least five in one minute. Check for expired tokens and review Connected devices. Revoke unfamiliar sessions.');
+  if(report.limited)card('securityReport','Request limit enforced','Review active clients for repeated retries.');
+  for(const row of report.recent){
+   card('securityReport','Last event at '+time(row.lastAt),row.denied+' requests refused and '+row.limited+' throttled in that minute.');
+  }
+ }catch{if(version===securityVersion)output.textContent='Report unavailable. Refresh to retry.'}
+}
+el('security').addEventListener('toggle',()=>{if(el('security').open)void securityReport()});
+bind('securityRefresh',securityReport);
 
 const archiveMagic=new TextEncoder().encode('AUREX01');
 function dismissArchive(){

@@ -8,14 +8,33 @@ const hash=(value:string)=>createHash('sha256').update(value).digest();
 export function registerAccess(app:FastifyInstance,token?:string,clock=Date.now){
  const expected=token && token.length>=32 ? hash('Bearer '+token) : undefined;
  let paired:ReturnType<typeof devices>;
- let start=clock(),requests=0;
+ const startedAt=clock();
+ let start=startedAt,requests=0;
+ type Bucket={minute:number;denied:number;limited:number;lastAt:number};
+ const recent=new Map<number,Bucket>();
+ function expire(minute:number){
+  for(const key of recent.keys())if(key<=minute-60||key>minute)recent.delete(key);
+ }
+ function record(kind:'denied'|'limited'){
+  const now=clock(),minute=Math.floor(now/60000);
+  let bucket=recent.get(minute);
+  if(!bucket){
+   expire(minute);
+   bucket={minute,denied:0,limited:0,lastAt:now};
+   recent.set(minute,bucket);
+  }
+  bucket.lastAt=now;
+  bucket[kind]++;
+  if(kind==='denied'&&bucket.denied===5)app.log.warn({event:'access.denials',minute},'Repeated access denials');
+  if(kind==='limited'&&bucket.limited===1)app.log.warn({event:'access.throttled',minute},'Request limit enforced');
+ }
  app.addHook('onRequest',async(req,res)=>{
   if(!req.routeOptions.url?.startsWith('/api/'))return;
   res.header('Cache-Control','no-store');
   const auth=req.headers.authorization??'';
   if(expected&&!timingSafeEqual(expected,hash(auth))){
    const id=paired(auth,req.method,req.routeOptions.url);
-   if(!id)return res.code(401).send({error:'Forbidden'});
+   if(!id){record('denied');return res.code(401).send({error:'Forbidden'})}
    req.log.info({deviceId:id,route:req.routeOptions.url},'Scoped device access');
    scoped.add(req);
   }
@@ -23,8 +42,17 @@ export function registerAccess(app:FastifyInstance,token?:string,clock=Date.now)
    return res.code(401).send({error:'Unauthorized'});
   const now=clock();
   if(now-start>=60000){start=now;requests=0}
-  if(++requests>120)return res.header('Retry-After',Math.ceil((start+60000-now)/1000))
-   .code(429).send({error:'Owner request limit reached'});
+  if(++requests>120){record('limited');return res.header('Retry-After',Math.ceil((start+60000-now)/1000))
+   .code(429).send({error:'Owner request limit reached'})}
  });
  paired=devices(app,clock);
+ app.get('/api/v1/security/report',async(req,res)=>{
+  if(hasDeviceAccess(req))return res.code(403).send({error:'Owner required'});
+  const now=clock(),minute=Math.floor(now/60000);
+  expire(minute);
+  const rows=[...recent.values()].reverse();
+  return {since:Math.max(startedAt,(minute-59)*60000),asOf:now,
+   denied:rows.reduce((sum,b)=>sum+b.denied,0),limited:rows.reduce((sum,b)=>sum+b.limited,0),
+   repeated:rows.some(b=>b.denied>=5),recent:rows.slice(0,5)};
+ });
 }

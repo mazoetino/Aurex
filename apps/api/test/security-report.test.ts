@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import Fastify from 'fastify';
+import {randomUUID} from 'node:crypto';
+import {registerAccess} from '../src/access.js';
+
+test('access report limits disclosure, detects repeated denials and expires buckets',async t=>{
+ const app=Fastify(),key=randomUUID();
+ t.after(()=>app.close());
+ let now=60000;
+ registerAccess(app,key,()=>now);
+ const headers={authorization:'Bearer '+key};
+ const device=(await app.inject({method:'POST',url:'/api/v1/devices',headers})).json().token;
+ const report=(token=key)=>app.inject({url:'/api/v1/security/report',headers:{authorization:'Bearer '+token}});
+ assert.equal((await report(device)).statusCode,401);
+ for(let n=0;n<3;n++)assert.equal((await report('invalid-private')).statusCode,401);
+ assert.equal((await report()).json().repeated,false);
+ await report('invalid-private');
+ const result=await report();
+ assert.equal(result.headers['cache-control'],'no-store');
+ assert.equal(result.json().denied,5);
+ assert.equal(result.json().repeated,true);
+ for(const secret of [device,key,'invalid-private'])assert.ok(!result.body.includes(secret));
+ now+=60000;
+ for(let n=0;n<120;n++)assert.equal((await report()).statusCode,200);
+ assert.equal((await report()).statusCode,429);
+ now+=60000;
+ assert.equal((await report()).json().limited,1);
+ now+=3600000;
+ assert.deepEqual((await report()).json().recent,[]);
+ assert.equal((await report()).json().repeated,false);
+});
