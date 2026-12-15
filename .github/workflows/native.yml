@@ -77,4 +77,6 @@ jobs:
           path: |
             clients/android/app/build/outputs/apk/release/app-release-unsigned.apk
             clients/android/app/build/outputs/apk/release/SHA256SUMS
+            tools/release/owner-android.mjs
+            tools/release/sign-android.mjs
           if-no-files-found: error

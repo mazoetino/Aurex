@@ -15,3 +15,9 @@ export AUREX_APKSIGNER_JAR="$(dirname "$(command -v apksigner)")/lib/apksigner.j
 node tools/release/sign-android.mjs "$apk" "$hash" "$dir/key.p12" fixture "$pin" "$dir/test.apk"
 (cd "$(dirname "$apk")" && sha256sum app-release-unsigned.apk > SHA256SUMS)
 echo 'Android release signature and signer mismatch rejection verified with ephemeral key'
+
+export LOCALAPPDATA="$dir/profile"
+node tools/release/owner-android.mjs "$apk" "$hash" "$dir/local.apk"
+node tools/release/owner-android.mjs "$apk" "$hash" "$dir/update.apk"
+cmp <(apksigner verify --print-certs "$dir/local.apk") <(apksigner verify --print-certs "$dir/update.apk")
+echo "Owner setup and signing identity reuse verified with disposable key"

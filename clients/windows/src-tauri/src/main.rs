@@ -5,9 +5,9 @@ fn main() {
         WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
             .title("AUREX").inner_size(900.0, 740.0)
             .on_navigation(|url| {
-                matches!(url.host_str(), Some("tauri.localhost")) ||
+                (matches!(url.scheme(),"http"|"https") && url.host_str()==Some("tauri.localhost") && url.port().is_none() && url.username().is_empty() && url.password().is_none()) ||
                 (url.scheme()=="https" && url.host_str()==Some("aurex-assistant.onrender.com") && url.port().is_none() && url.username().is_empty() && url.password().is_none()) ||
-                (url.scheme()=="http" && url.host_str()==Some("127.0.0.1") && url.port()==Some(4000))
+                (url.scheme()=="http" && url.host_str()==Some("127.0.0.1") && url.port()==Some(4000) && url.username().is_empty() && url.password().is_none())
             }).build()?;
         Ok(())
     }).run(tauri::generate_context!()).expect("AUREX could not start");
