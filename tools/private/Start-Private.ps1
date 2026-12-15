@@ -1,8 +1,9 @@
 #Requires -Version 5.1
+param([switch]$Bridge)
 $ErrorActionPreference = 'Stop'
 $node = (Get-Command node.exe -CommandType Application).Source
 $ollama = (Get-Command ollama.exe -CommandType Application).Source
-if ([int](& $node -p 'process.versions.node.split(".")[0]') -lt 22) { throw 'Install Node.js 22 or newer.' }
+if ([int]((& $node --version).Trim().TrimStart('v').Split('.')[0]) -lt 22) { throw 'Install Node.js 22 or newer.' }
 $env:OLLAMA_NO_CLOUD = '1'
 $env:OLLAMA_HOST = '127.0.0.1:11439'
 $env:OLLAMA_NUM_PARALLEL = '1'
@@ -37,8 +38,17 @@ try {
  } else { $key=[Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($keyPath),$null,$scope) }
  $env:AUREX_PRIVATE_KEY=[Convert]::ToBase64String($key)
  [Array]::Clear($key,0,$key.Length)
+ Remove-Item Env:AUREX_PAIR -ErrorAction SilentlyContinue
+ if ($Bridge) {
+  $pair = Read-Host 'One-hour AUREX companion token only (never the owner key)' -AsSecureString
+  try {
+   $env:AUREX_PAIR = ([System.Net.NetworkCredential]::new('', $pair)).Password.Trim()
+   if ($env:AUREX_PAIR -cnotmatch '^[A-Za-z0-9_-]{43}$') { throw 'Invalid companion token format.' }
+  } finally { $pair.Dispose() }
+ }
  & $node (Join-Path $PSScriptRoot 'private.mjs')
 } finally {
+ Remove-Item Env:AUREX_PAIR -ErrorAction SilentlyContinue
  Remove-Item Env:AUREX_PRIVATE_KEY -ErrorAction SilentlyContinue
  if (!$server.HasExited) { $server.Kill() }
 }
