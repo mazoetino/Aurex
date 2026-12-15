@@ -292,3 +292,20 @@ test('review reminder deduplicates, strips private input and runs without AI',{s
  }
  assert.fail('Review reminder did not complete');
 });
+
+import {guardian} from '../src/guardian.js';
+test('Guardian isolates owners, excludes unrelated audit details and retains only threshold events in the report',{skip:!databaseUrl},async t=>{
+ const pool=new pg.Pool({connectionString:databaseUrl});
+ const first=randomUUID(),second=randomUUID(),app=Fastify();
+ t.after(async()=>{await app.close();await pool.end()});
+ for(const id of [first,second])await pool.query("insert into users(id,name) values ($1,'guardian')",[id]);
+ const a=guardian(app,databaseUrl!,first),b=guardian(app,databaseUrl!,second);
+ await pool.query(`insert into audit_events("ownerId",action,details) values ($1,'task.created','{"internal":"private"}')`,[first]);
+ a.record('limited');
+ const history=await a.history();
+ assert.equal(history.available,true);
+ assert.equal(history.missed,0);
+ assert.deepEqual(history.events.map(x=>x.action),['guardian.limited']);
+ assert.deepEqual(Object.keys(history.events[0]).sort(),['action','at']);
+ assert.deepEqual((await b.history()).events,[]);
+});

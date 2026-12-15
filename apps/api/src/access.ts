@@ -1,3 +1,4 @@
+import type {guardian} from './guardian.js';
 const scoped=new WeakSet<object>();
 export const hasDeviceAccess=(req:object)=>scoped.has(req);
 import {devices} from './devices.js';
@@ -5,7 +6,7 @@ import {createHash,timingSafeEqual} from 'node:crypto';
 import type {FastifyInstance} from 'fastify';
 const hash=(value:string)=>createHash('sha256').update(value).digest();
 
-export function registerAccess(app:FastifyInstance,token?:string,clock=Date.now){
+export function registerAccess(app:FastifyInstance,token?:string,clock=Date.now,audit?:ReturnType<typeof guardian>){
  const expected=token && token.length>=32 ? hash('Bearer '+token) : undefined;
  let paired:ReturnType<typeof devices>;
  const startedAt=clock();
@@ -25,6 +26,7 @@ export function registerAccess(app:FastifyInstance,token?:string,clock=Date.now)
   }
   bucket.lastAt=now;
   bucket[kind]++;
+  if((kind==='denied'&&bucket.denied===5)||(kind==='limited'&&bucket.limited===1))audit?.record(kind);
   if(kind==='denied'&&bucket.denied===5)app.log.warn({event:'access.denials',minute},'Repeated access denials');
   if(kind==='limited'&&bucket.limited===1)app.log.warn({event:'access.throttled',minute},'Request limit enforced');
  }
@@ -51,7 +53,7 @@ export function registerAccess(app:FastifyInstance,token?:string,clock=Date.now)
   const now=clock(),minute=Math.floor(now/60000);
   expire(minute);
   const rows=[...recent.values()].reverse();
-  return {since:Math.max(startedAt,(minute-59)*60000),asOf:now,
+  return {history:await audit?.history()??null,since:Math.max(startedAt,(minute-59)*60000),asOf:now,
    denied:rows.reduce((sum,b)=>sum+b.denied,0),limited:rows.reduce((sum,b)=>sum+b.limited,0),
    repeated:rows.some(b=>b.denied>=5),recent:rows.slice(0,5)};
  });

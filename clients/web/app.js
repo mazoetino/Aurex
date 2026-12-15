@@ -103,6 +103,7 @@ bind('login',async()=>{
  el('desk').hidden=false;
  resetLock();
  el('login').hidden=true;
+ void securityReport();
  el('follow').hidden=!capabilities.executor;
  updateBrief();
  panel(false);
@@ -894,15 +895,60 @@ async function securityReport(){
   if(version!==securityVersion)return;
   const time=value=>new Date(value).toLocaleTimeString();
   output.textContent='From '+time(report.since)+' to '+time(report.asOf)+' · '+report.denied+' denied · '+report.limited+' rate limited';
+  const history=report.history;
+  const alert=el('guardianAlert');
+  const triggered=report.repeated||report.limited||history?.events.some(e=>
+   ['guardian.denied','guardian.limited'].includes(e.action)&&Date.parse(e.at)>=report.asOf-86400000);
+  alert.hidden=!(triggered||history?.missed||!history?.available);
+  alert.textContent=triggered?'Guardian · Review recent access alerts':'Guardian · Check audit history availability';
   if(report.repeated)card('securityReport','Repeated denials','At least five in one minute. Check for expired tokens and review Connected devices. Revoke unfamiliar sessions.');
   if(report.limited)card('securityReport','Request limit enforced','Review active clients for repeated retries.');
   for(const row of report.recent){
    card('securityReport','Last event at '+time(row.lastAt),row.denied+' requests refused and '+row.limited+' throttled in that minute.');
   }
- }catch{if(version===securityVersion)output.textContent='Report unavailable. Refresh to retry.'}
+  const labels={
+   'guardian.denied':'Repeated access attempts refused',
+   'guardian.limited':'Request limit enforced',
+   'guardian.disconnected':'All companion sessions revoked',
+   'executor.paused':'Worker paused',
+   'executor.resumed':'Worker resumed'
+  };
+  if(!history?.available)card('securityReport','History unavailable','Only live counts are available.');
+  else{
+   if(history.missed)card('securityReport','Incomplete history',history.missed+' audit writes missed since startup.');
+   for(const e of history.events)card('securityReport',labels[e.action],new Date(e.at).toLocaleString());
+   if(!history.events.length)card('securityReport','Saved history','No matching events in the last 30 days.');
+  }
+ }catch{
+  if(version===securityVersion){
+   output.textContent='Report unavailable. Refresh to retry.';
+   el('guardianAlert').hidden=false;
+   el('guardianAlert').textContent='Guardian · Report unavailable';
+  }
+ }
 }
 el('security').addEventListener('toggle',()=>{if(el('security').open)void securityReport()});
 bind('securityRefresh',securityReport);
+el('guardianAlert').onclick=()=>{
+ if(el('toolsMenu').getAttribute('aria-expanded')==='false')el('toolsMenu').click();
+ el('security').open=true;
+ el('securityRefresh').focus();
+};
+setInterval(()=>{
+ if(!document.hidden&&!el('desk').hidden&&!busy)void securityReport();
+},60000);
+bind('contain',async()=>{
+ if(!confirm('Pause new worker jobs and disconnect all companion sessions on this server? Active work can finish. Owner access stays enabled.'))return;
+ const output=el('containResult');
+ output.textContent='Requesting containment…';
+ const [pause,revoke]=await Promise.allSettled([api('executor/pause',{}),api('devices',undefined,'DELETE')]);
+ const paused=pause.status==='fulfilled'&&pause.value.paused===true;
+ const disconnected=revoke.status==='fulfilled'&&revoke.value.revoked===true;
+ if(disconnected){el('sessionList').replaceChildren();forgetCompanion()}
+ output.textContent=(paused?'New worker jobs paused.':'Pause unconfirmed. Check the worker.')+' '+
+   (disconnected?'Companion sessions revoked.':'Revocation unconfirmed. Review Connected devices.');
+ void securityReport();
+});
 
 const archiveMagic=new TextEncoder().encode('AUREX01');
 function dismissArchive(){

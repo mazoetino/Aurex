@@ -1,3 +1,4 @@
+import {guardian} from './guardian.js';
 import {registerLive,describeFrame} from './ai/live.js';
 import {conversation} from './ai/conversation.js';
 import {registerPlayback} from './voice/playback.js';
@@ -22,7 +23,9 @@ const env=z.object({PORT:z.coerce.number().int().min(1).max(65535).default(4000)
 const app=Fastify({logger:true,disableRequestLogging:true});
 registerOperations(app,workspaceProbe(app,process.env.DATABASE_URL,process.env.AUREX_OWNER_ID));
 registerClient(app);
-registerAccess(app,process.env.AUREX_TOKEN);
+const securityLog=process.env.DATABASE_URL&&process.env.AUREX_OWNER_ID&&process.env.AUREX_TOKEN?
+ guardian(app,process.env.DATABASE_URL,process.env.AUREX_OWNER_ID):undefined;
+registerAccess(app,process.env.AUREX_TOKEN,Date.now,securityLog);
 if(process.env.AUREX_PLAYBACK_MODEL)registerPlayback(app,localSpeech('',process.env.AUREX_PLAYBACK_MODEL));
 app.get('/health',async()=>({status:'ok',service:'aurex-api',stage:'preview'}));
 const ai=process.env.AUREX_LOCAL_MODEL ? localReasoning(process.env.AUREX_LOCAL_MODEL) : undefined;

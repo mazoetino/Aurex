@@ -13,6 +13,9 @@ async function call(path,body,token=process.env.AUREX_TOKEN,expected=200){
  assert.equal(res.status,expected);
  return res.json();
 }
+for(let i=0;i<10;i++)await call('security/report',undefined,randomUUID(),401);
+const before=(await call('security/report')).history;
+assert.ok(before.available&&before.events.some(e=>e.action==='guardian.denied'));
 const {token}=await call('devices',{},undefined,201);
 await call('tasks',undefined,token);
 const payload={title:'/calc 7 * 9',requestId:randomUUID(),runAt:new Date(Date.now()+8000).toISOString()};
@@ -28,6 +31,10 @@ for(let i=0;i<50;i++){
  await delay(300);
 }
 assert.ok(ready);
+const after=await call('security/report');
+assert.equal(after.denied,0);
+assert.ok(after.history.events.some(e=>e.action==='guardian.denied'));
+console.log('Verified Guardian history retained after restart');
 await call('tasks',undefined,token,401);
 let complete=false;
 for(let i=0;i<40;i++){
