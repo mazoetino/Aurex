@@ -1,0 +1,27 @@
+name: Offline Android signing tools
+on:
+  push:
+    branches: [release/offline-apksigner]
+permissions: {}
+jobs:
+  tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Prepare open-source offline signer without app data or credentials
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends apksigner
+          mkdir offline
+          cp -L /usr/share/java/apksigner.jar /usr/share/java/apksig.jar offline/
+          cp /usr/share/doc/apksigner/copyright offline/COPYRIGHT
+          cp /usr/share/common-licenses/Apache-2.0 offline/LICENSE
+          cd offline
+          java -cp 'apksigner.jar:apksig.jar' com.android.apksigner.ApkSignerTool version
+          sha256sum *.jar > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-signer
+          path: offline/
+          retention-days: 1
