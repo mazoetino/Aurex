@@ -90,6 +90,21 @@ with sync_playwright() as p:
   page.once('dialog',lambda d:d.accept())
   page.click('#entries button:has-text("Forget")')
   page.wait_for_selector('#entries article',state='detached')
+  def memory(op,data):
+   result=page.request.post('http://127.0.0.1:4000/api/v1/knowledge/'+op,headers={'Authorization':'Bearer '+os.environ['AUREX_TOKEN']},data=data)
+   assert result.ok
+   return result.json()
+  preference=dict(category='conversation',content='I prefer brief replies.',provenance='owner',days=2,consent=True)
+  evidence=[memory('save',dict(preference,topic=t))['entry'] for t in ('weekly plans','daily reports')]
+  page.click('#review')
+  page.click('#journal button:has-text("Review preference")')
+  assert page.input_value('#detail')=='I prefer brief replies'
+  assert page.input_value('#category')=='personal' and not page.is_checked('#consent')
+  page.click('#resetMemory')
+  for row in evidence:
+   memory('forget',dict(id=row['id'],revision=row['revision']))
+  page.click('#review')
+  page.wait_for_selector('#journal button',state='detached')
   page.click('#memory summary')
   page.click('#devices summary')
   page.click('#issue')
@@ -187,10 +202,6 @@ with sync_playwright() as p:
   assert page.evaluate("spokenTexts.includes('I can calculate a margin, list your tasks or save a note.')")
   page.wait_for_selector('#liveState:text-is("Listening")',timeout=30000)
   assert page.evaluate("spokenTexts.at(-1).startsWith('Try')")
-  def memory(op,data):
-   result=page.request.post('http://127.0.0.1:4000/api/v1/knowledge/'+op,headers={'Authorization':'Bearer '+os.environ['AUREX_TOKEN']},data=data)
-   assert result.ok
-   return result.json()
   sample=dict(topic='orchard',category='personal',content='Blue pears',provenance='assumption',days=1,consent=True)
   entry=memory('save',sample)['entry']
   def ref(entry):

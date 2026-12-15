@@ -528,6 +528,7 @@ for(const category of 'personal business working semantic episodic procedural re
  el('category').add(new Option(category,category));
 }
 function clearRecall(){
+ el('journal').replaceChildren();
  const items=el('history').querySelectorAll('[data-recall]');
  if(!items.length)return;
  items.forEach(item=>item.remove());
@@ -601,12 +602,28 @@ bind('exportMemory',async()=>{
  setTimeout(()=>URL.revokeObjectURL(url),30000);
 });
 bind('review',async()=>{
- const {proposals,gaps,refresh}=await api('learning');
+ const {proposals,gaps,refresh,preferences=[]}=await api('learning');
  el('journal').replaceChildren();
  el('journal').textContent='Review of the latest 100 tasks and active memory. Suggestions only.';
+ for(const {statement,topics} of preferences){
+  const item=card('journal','Possible preference',statement+' — repeated in '+topics.length+' topics including '+topics.slice(0,3).join(', ')+'.');
+  const draft=document.createElement('button');
+  draft.textContent='Review preference';
+  draft.onclick=()=>{
+   if((editing||el('topic').value||el('detail').value)&&!confirm('Replace your unsaved memory draft?'))return;
+   resetMemory();
+   el('category').value='personal';
+   el('topic').value=('Preference · '+statement.slice(9)).slice(0,90);
+   el('detail').value=statement;
+   el('source').value='owner';
+   el('consent').checked=false;
+   el('detail').focus();
+  };
+  item.append(document.createElement('br'),draft);
+ }
  for(const p of proposals)card('journal',p.role+' · '+p.succeeded+' succeeded · '+p.failed+' failed',p.proposal);
  for(const item of [...gaps,...refresh])card('journal',item.topic,item.proposal);
- if(!proposals.length&&!gaps.length&&!refresh.length)el('journal').textContent='No completed tasks or memory gaps to review.';
+ if(!preferences.length&&!proposals.length&&!gaps.length&&!refresh.length)el('journal').textContent='No completed tasks or memory gaps to review.';
 });
 
 let cameraSession=0,videoTimer;

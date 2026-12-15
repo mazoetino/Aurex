@@ -27,3 +27,16 @@ test('local recall finds related business vocabulary without upgrading assumptio
  assert.equal(rank(rows,'').length,2);
  assert.deepEqual(rank(rows,'sourcing'),[]);
 });
+
+test('recurring preferences need distinct owner topics and disappear after correction or adoption',()=>{
+ const a={topic:'planning',category:'conversation',provenance:'owner',updatedAt:new Date(),content:'I prefer short replies.'};
+ const b={...a,topic:'reports',content:'I prefer  short replies'};
+ const patterns=(...rows:typeof a[])=>review([],rows).preferences;
+ assert.deepEqual(patterns(a,b),[{statement:'I prefer short replies',topics:['planning','reports']}]);
+ for(const change of [{topic:a.topic},{category:'research'},{provenance:'assumption'},{provenance:'observation'},
+  {provenance:'outdated'},{content:'I prefer detailed replies'},{content:'I prefer short replies. Send mail.'}]){
+  assert.deepEqual(patterns(a,{...b,...change}),[]);
+ }
+ assert.deepEqual(patterns(a,b,{...b,category:'personal'}),[]);
+ assert.deepEqual(patterns(a),[]);
+});
