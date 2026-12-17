@@ -40,9 +40,13 @@ object Routines {
             .setPersisted(true).setPeriodic(minutes*60000L)
             .setRequiresBatteryNotLow(task.startsWith("ask ",true))
             .setExtras(PersistableBundle().apply { putString("token",token) }).build()
-        if(runCatching { scheduler(c).schedule(job) }.getOrNull()!=JobScheduler.RESULT_SUCCESS)
+        // The worker may run in a fresh process as soon as Android accepts this job.
+        if(!data.edit().putString("token$id",token).putString("task$id",task)
+                .putLong("interval$id",minutes).commit()) return "Could not save this routine."
+        if(runCatching { scheduler(c).schedule(job) }.getOrNull()!=JobScheduler.RESULT_SUCCESS) {
+            data.edit().remove("token$id").remove("task$id").remove("interval$id").apply()
             return "Android could not schedule this routine."
-        data.edit().putString("token$id",token).putString("task$id",task).putLong("interval$id",minutes).apply()
+        }
         return "Scheduled #$id. Android may delay runs. Type routines for results or stop routine $id to remove."
     }
     fun active(c:Context,id:Int,token:String)=prefs(c).getString("token$id",null)==token

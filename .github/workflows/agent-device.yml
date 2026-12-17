@@ -46,9 +46,12 @@ jobs:
       - name: Test persisted briefing
         run: |
           pkg=org.aurex.assistant.phonepreview.v040
+          adb shell run-as "$pkg" ls -la shared_prefs
           adb shell cmd jobscheduler run -f "$pkg" 8101
-          sleep 4
-          adb shell run-as "$pkg" cat shared_prefs/routines.xml | grep last8101
+          sleep 12
+          adb shell run-as "$pkg" cat shared_prefs/routines.xml || true
+          adb shell am instrument -w -e class org.aurex.assistant.DeviceTest#verify "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/verify
+          grep 'OK (1 test)' /tmp/verify
       - name: Verify model and run without network
         if: always()
         run: |
