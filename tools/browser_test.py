@@ -128,6 +128,10 @@ with sync_playwright() as p:
   page.click('#list article:has-text("Review patterns and outcomes") button')
   page.wait_for_selector('#list article:has-text("cancelled"):has-text("Review patterns and outcomes")')
   page.click('#chat')
+  if width==390:
+   assert page.get_attribute('#toolsMenu','aria-expanded')=='false'
+   page.click('#toolsMenu')
+   page.click('#memory summary')
   for row in evidence:
    memory('forget',dict(id=row['id'],revision=row['revision']))
   page.click('#review')
@@ -298,7 +302,7 @@ with sync_playwright() as p:
   page.click('#listen')
   page.wait_for_selector('#hearing:has-text("unavailable")')
   assert not page.evaluate('window.unsafe')
-  page.click('#talk summary')
+  page.click('#voiceMessage summary')
   page.click('#record')
   page.wait_for_selector('#record:has-text("Stop recording")')
   page.wait_for_timeout(500)

@@ -95,7 +95,7 @@
 <p>Wake mode listens for up to two minutes. Use Stop speech to end listening or playback.</p></details>
 <p id="hearing" role="status">Speech uses the AUREX server. Review drafts before sending.</p>
 <small id="remaining" hidden></small><small id="cloudNotice" hidden>Gemini · Groq fallback — current message only. Passwords are not filtered. Keep them out of chat.</small><form id="send"><textarea rows="2" id="message" placeholder="Ask AUREX…" required maxlength="4000" aria-label="Message"></textarea><button>Send</button></form>
-<button id="read" hidden>Read last reply</button> <button id="quiet" hidden>Stop playback</button><details><summary>Voice message</summary><p>Recording stays on this device until you choose Process audio. When enabled, the server uses local speech and reasoning models. Playback is synthetic. Voice messages are separate from chat history.</p>
+<button id="read" hidden>Read last reply</button> <button id="quiet" hidden>Stop playback</button><details id="voiceMessage"><summary>Voice message</summary><p>Recording stays on this device until you choose Process audio. When enabled, the server uses local speech and reasoning models. Playback is synthetic. Voice messages are separate from chat history.</p>
 <button id="record">Record voice</button><p id="recording"></p>
 <input id="clip" type="file" accept="audio/webm,audio/wav,audio/mpeg,audio/mp4" capture>
 <p id="voiceStatus"></p><button id="speak">Process audio</button><p id="spoken"></p><audio controls id="player"></audio></details>

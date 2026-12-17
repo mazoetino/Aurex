@@ -99,7 +99,7 @@ body.listening:after{content:"● Microphone on";position:fixed;left:12px;top:12
  #quick{gap:4px}
  #quick button{min-height:38px}
 }
-#listen{background:#9feaff;color:#071624;font-weight:650;min-height:46px;padding-inline:1.3rem}
+#listen{background:#9feaff;color:#071624;font-weight:650;min-height:48px;padding-inline:1.3rem}
 #openLive{background:linear-gradient(120deg,#96efff,#c1adff);color:#081022;font-weight:bold}
 #live{width:min(580px,94vw);max-height:93dvh;box-sizing:border-box;background:radial-gradient(ellipse at top,#112c49,#060916 65%);color:#f0f7ff;border:1px solid #415070;border-radius:30px;padding:26px;text-align:center}
 #live::backdrop{background:#010513eb}
@@ -120,7 +120,7 @@ body.listening:after{content:"● Microphone on";position:fixed;left:12px;top:12
 #send textarea{flex:1 1 0;width:0;padding:6px 8px;line-height:1.45;min-height:60px;resize:none}
 #send button{flex:none;min-height:48px}
 #talk .voice{order:5;margin:0;display:flex;flex-wrap:wrap;gap:8px}
-.voice>button,#quick button,#toolsMenu,summary,#lock,#thread{min-height:48px}
+#talk .voice>button,#quick button,#toolsMenu,summary,#lock,#thread{min-height:48px}
 #quick{order:7;margin-top:6px}
 #hearing{order:6;margin:8px 0}
 .voicePreferences{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
@@ -153,7 +153,7 @@ body.listening:after{content:"● Microphone on";position:fixed;left:12px;top:12
  #quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
  #quick button{font-size:14px;line-height:1.2;padding:6px;border-radius:14px}
  #hearing{font-size:14px}
- #talk:focus-within .hero:has(~ #send textarea:focus) .aurex-orb{display:none}
+ #talk:has(#send textarea:focus) .hero .aurex-orb{display:none}
  #status:not(:empty){width:max-content;max-width:92vw;overflow-wrap:anywhere;pointer-events:none}
 }
 @media(max-height:540px){
