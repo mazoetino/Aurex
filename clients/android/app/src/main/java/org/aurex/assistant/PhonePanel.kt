@@ -6,7 +6,7 @@ import android.widget.*
 import com.google.mediapipe.tasks.genai.llminference.LlmInference
 import java.io.File
 import java.net.URL
-import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.Executors
 import javax.net.ssl.HttpsURLConnection
 
@@ -21,6 +21,12 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
     private val partial = File(host.noBackupFilesDir, "qwen-05b.part")
     private var epoch = 0
     private var busy = false
+    private val paused = AtomicBoolean()
+    private var transferring = false
+    private val meter = ProgressBar(host, null, android.R.attr.progressBarStyleHorizontal).apply {
+        max = 547
+        contentDescription = "Model download"
+    }
     private val status = TextView(host).apply { textSize = 16f }
     private val prompt = EditText(host).apply {
         hint = "Ask AUREX…"
@@ -53,6 +59,7 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
             })
             status.gravity=android.view.Gravity.CENTER
             addView(status)
+            addView(meter)
             addView(prompt)
             addView(go)
             reply.accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -73,7 +80,13 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
             reply.setTextColor(android.graphics.Color.WHITE)
             reply.visibility=View.GONE
         })
-        go.setOnClickListener { runTask() }
+        go.setOnClickListener {
+            if (transferring) {
+                paused.set(true)
+                go.isEnabled = false
+                status.text = "Pausing after the current network read…"
+            } else runTask()
+        }
         remove.setOnClickListener {
             android.app.AlertDialog.Builder(host).setMessage("Delete the downloaded model and partial files?")
                 .setNegativeButton("Cancel", null)
@@ -105,19 +118,24 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
     private fun refresh() {
         val ready = model.isFile
         prompt.isEnabled = !busy
-        go.isEnabled = !busy
+        go.isEnabled = !busy || (transferring && !paused.get())
+        meter.visibility = if (ready) View.GONE else View.VISIBLE
+        meter.progress = (partial.length() / 1000000).toInt()
         remove.isEnabled = !busy
         remove.visibility = if (ready || partial.exists()) View.VISIBLE else View.GONE
         prompt.visibility = if (ready) View.VISIBLE else View.GONE
         go.text = when {
+            transferring -> if (paused.get()) "Pausing…" else "Pause download"
             ready -> "Ask offline"
-            partial.length() > 0 -> "Retry download"
+            partial.length() > 0 -> "Resume download"
             else -> "Download model · 547 MB"
         }
         status.text = when {
+            transferring -> "Downloading model…"
             busy -> "Working…"
             ready -> "Ready for offline chat"
-            else -> "Download once from Hugging Face. Use Wi-Fi and keep this screen open."
+            partial.length() > 0 -> "${meter.progress} of about 547 MB saved. Resume over Wi-Fi."
+            else -> "Download once" from Hugging Face. Use Wi-Fi and keep this screen open."
         }
     }
 
@@ -131,6 +149,8 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
         }
         val session = epoch
         busy = true
+        paused.set(false)
+        transferring = downloading
         refresh()
         keepScreenOn = true
         reply.text = ""; reply.visibility = View.GONE
@@ -138,8 +158,19 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
         worker.execute {
             val result = try {
                 if (downloading) {
-                    download { message ->
-                        host.runOnUiThread { if (session == epoch && busy) status.text = message }
+                    ModelTransfer.fetch({ URL(URL_MODEL).openConnection() as HttpsURLConnection },
+                        partial, model, HASH, { paused.get() }) { count ->
+                        host.runOnUiThread {
+                            if (transferring && !paused.get() && visibility == View.VISIBLE) {
+                                if (count < 0) {
+                                    status.text = "Verifying download…"
+                                    go.isEnabled = false
+                                } else {
+                                    meter.progress = (count / 1000000).toInt()
+                                    status.text = "${meter.progress} of about 547 MB downloaded"
+                                }
+                            }
+                        }
                     }
                     "Model verified. Try asking a question in airplane mode."
                 } else {
@@ -152,18 +183,25 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
                         engine.generateResponse(question).trim().ifBlank { "Try a shorter question." }
                     } finally { engine.close() }
                 }
+            } catch (_: ModelTransfer.Paused) {
+                "Paused. Your progress is saved on this phone."
+            } catch (_: ModelTransfer.RestartRequired) {
+                "The server could not resume. Try again, or tap Remove model to discard saved progress and start over."
+            } catch (_: ModelTransfer.StorageFull) {
+                "Free some storage on this phone and try again. Saved progress is safe."
             } catch (_: LinkageError) {
                 "This Android build does not support the model runtime on your device."
             } catch (_: OutOfMemoryError) {
                 "Low memory. Close other apps and try again."
             } catch (_: SecurityException) {
-                "Model verification failed. Retry on a trusted network."
+                "Verification failed. Tap Remove model and download again on a trusted network."
             } catch (_: Exception) {
                 if (downloading) "Download interrupted. Check Wi-Fi and free space, then retry."
                 else "Local generation failed. Close other apps and try a shorter question."
             }
             host.runOnUiThread {
                 busy = false
+                transferring = false
                 keepScreenOn = false
                 if (!host.isDestroyed) {
                     refresh()
@@ -177,54 +215,4 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
         }
     }
 
-    private fun download(progress: (String) -> Unit) {
-        if (partial.length() > 560000000L) partial.delete()
-        val offset = partial.length()
-        val connection = URL(URL_MODEL).openConnection() as HttpsURLConnection
-        try {
-            connection.connectTimeout = 20000
-            connection.readTimeout = 45000
-            connection.setRequestProperty("Accept-Encoding", "identity")
-            if (offset > 0) connection.setRequestProperty("Range", "bytes=$offset-")
-            val code = connection.responseCode
-            if (code == 416) partial.delete()
-            require(code == 200 || code == 206)
-            val append = code == 206
-            if (append) require(connection.getHeaderField("Content-Range")?.startsWith("bytes $offset-") == true)
-            var count = if (append) offset else 0L
-            connection.inputStream.use { input ->
-                java.io.FileOutputStream(partial, append).use { output ->
-                    val buffer = ByteArray(131072)
-                    var last = -1L
-                    while (true) {
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        count += n
-                        require(count <= 560000000L)
-                        output.write(buffer,0,n)
-                        val mb = count / 1000000
-                        if (mb != last) {
-                            progress("Downloading $mb of about 547 MB")
-                            last = mb
-                        }
-                    }
-                }
-            }
-        } finally { connection.disconnect() }
-        progress("Checking model integrity…")
-        val digest = MessageDigest.getInstance("SHA-256")
-        partial.inputStream().buffered(131072).use { input ->
-            val buffer = ByteArray(131072)
-            while (true) {
-                val n = input.read(buffer)
-                if (n < 0) break
-                digest.update(buffer,0,n)
-            }
-        }
-        if (digest.digest().joinToString("") { "%02x".format(it) } != HASH) {
-            partial.delete()
-            throw SecurityException()
-        }
-        check(partial.renameTo(model))
-    }
 }
