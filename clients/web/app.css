@@ -153,7 +153,6 @@ body.listening:after{content:"● Microphone on";position:fixed;left:12px;top:12
  #quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
  #quick button{font-size:14px;line-height:1.2;padding:6px;border-radius:14px}
  #hearing{font-size:14px}
- #talk:has(#send textarea:focus) .hero .aurex-orb{display:none}
  #status:not(:empty){width:max-content;max-width:92vw;overflow-wrap:anywhere;pointer-events:none}
 }
 @media(max-height:540px){
