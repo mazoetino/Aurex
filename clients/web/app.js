@@ -55,7 +55,7 @@ function card(parent,title,text){
  return node;
 }
 function panel(tasks){
- if(matchMedia('(max-width:760px)').matches && el('toolsMenu').getAttribute('aria-expanded')==='true') el('toolsMenu').click();
+ if(matchMedia('(max-width:760px)').matches) setTools(false);
  if(tasks)endVoice();
  if(tasks&&recorder?.state==="recording")recorder.stop();
  el('talk').hidden=tasks;
@@ -866,11 +866,11 @@ document.addEventListener('keydown',event=>{
   el('toolsMenu').focus();
  }
 });
-el('toolsMenu').onclick=()=>{
- const expanded=el('toolsMenu').getAttribute('aria-expanded')==='true';
- el('toolsMenu').setAttribute('aria-expanded',String(!expanded));
- if(expanded)for(const item of el('toolbox').querySelectorAll('details'))item.open=false;
-};
+function setTools(open){
+ el('toolsMenu').setAttribute('aria-expanded',String(open));
+ if(!open)for(const item of el('toolbox').querySelectorAll('details'))item.open=false;
+}
+el('toolsMenu').onclick=()=>setTools(el('toolsMenu').getAttribute('aria-expanded')!=='true');
 bind('studyForm',async()=>{
  const runAt=el('studyTime').value;
  try{
