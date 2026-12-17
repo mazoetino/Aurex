@@ -55,6 +55,7 @@ function card(parent,title,text){
  return node;
 }
 function panel(tasks){
+ if(matchMedia('(max-width:760px)').matches && el('toolsMenu').getAttribute('aria-expanded')==='true') el('toolsMenu').click();
  if(tasks)endVoice();
  if(tasks&&recorder?.state==="recording")recorder.stop();
  el('talk').hidden=tasks;
@@ -83,7 +84,7 @@ bind('login',async()=>{
  try{el('localChat').checked=!externalChat&&await window.LanguageModel?.availability()==='available'}catch{}
  commandsOnly=capabilities.reasoning==='commands';
  el('mode').textContent=[externalChat?'Gemini · Groq':commandsOnly?'Built-in commands · AI chat off':'Local AI enabled',capabilities.executor?'Worker configured':'Queue only',externalChat?'Single-message AI':'Cloud chat off'].join('   /   ');
- el('message').placeholder=commandsOnly&&!externalChat?'Try “my tasks” or “calculate 45 times 12”':'Ask AUREX…';
+ el('message').placeholder=commandsOnly&&!externalChat?'Try “my tasks”':'Ask AUREX…';
  el('speak').hidden=!capabilities.voice;
  el('voiceStatus').textContent=capabilities.voice?'':'File processing is off. Use Tap to talk above.';
  el('workerStatus').textContent=!capabilities.executor?'Worker off. Tasks remain queued.':commandsOnly?'Use /calc or /margin as the task title for automatic calculations. Public indicator research also runs here. Other tasks stay queued.':'The worker processes calculations and local AI plans.';
@@ -197,6 +198,14 @@ async function historyView(){
 }
 bind('thread',historyView,'change');
 bind('chat',()=>{panel(false);updateBrief()});
+const resizeMessage=()=>{
+ const input=el('message');
+ input.style.height='auto';
+ if(input.clientHeight)input.style.height=Math.min(180,input.scrollHeight+2)+'px';
+};
+el('message').addEventListener('input',resizeMessage);
+window.addEventListener('resize',resizeMessage);
+el('send').addEventListener('reset',()=>requestAnimationFrame(resizeMessage));
 bind('send',async()=>{
  let message=el('message').value.trim();
  if(!message)return 'Enter a message.';
@@ -364,7 +373,7 @@ bind('revoke',async()=>{
 
 for(const button of el('quick').querySelectorAll('button')){
  button.onclick=()=>{
-  el('message').value=button.dataset.command;
+  el('message').value=button.dataset.command;resizeMessage();
   el('message').focus();
  };
 }
@@ -830,7 +839,7 @@ function localReply(input,answer,source='on device'){
  const question=card('history','You · '+source,input);
  const reply=card('history','AUREX · '+source,answer);
  if(source==='Memory search')question.dataset.recall=reply.dataset.recall='true';
- el('message').value='';
+ el('message').value='';resizeMessage();
  el('history').scrollTop=el('history').scrollHeight;
  el('read').hidden=el('quiet').hidden=!playbackReady;
  const sensitive=source==='Memory search'||source==='Private AI';
@@ -851,6 +860,12 @@ async function browserReply(input,display=true){
   throw Error('Browser AI unavailable. Check for an installed device model or use built-in commands.');
  }
 }
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape' && !document.querySelector('dialog[open]') && el('toolsMenu').getAttribute('aria-expanded')==='true'){
+  el('toolsMenu').click();
+  el('toolsMenu').focus();
+ }
+});
 el('toolsMenu').onclick=()=>{
  const expanded=el('toolsMenu').getAttribute('aria-expanded')==='true';
  el('toolsMenu').setAttribute('aria-expanded',String(!expanded));

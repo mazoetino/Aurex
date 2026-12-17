@@ -19,6 +19,20 @@ with sync_playwright() as p:
   page.click('#login button')
   page.wait_for_selector('#brief:not(:empty)')
   assert page.is_checked('#aloud')
+  assert page.locator('#message').evaluate('e=>e.scrollHeight<=e.clientHeight+1')
+  if width==390:
+   for w,h in [(320,640),(360,800),(412,915),(740,360),(390,800)]:
+    page.set_viewport_size(dict(width=w,height=h))
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),w
+    assert page.locator('#send button').evaluate('e=>e.offsetHeight>=48')
+    assert page.locator('#listen').evaluate('e=>e.offsetHeight>=48')
+   page.fill('#message','line one\nline two\nline three')
+   assert page.locator('#message').evaluate('e=>e.scrollHeight<=e.clientHeight+1')
+   page.fill('#message','')
+   page.click('#toolsMenu')
+   page.keyboard.press('Escape')
+   assert page.get_attribute('#toolsMenu','aria-expanded')=='false'
+  page.click('#voiceOptions summary')
   page.uncheck('#aloud')
   page.on('response',lambda r: print('playback status',r.status) if r.url.endswith('/playback') else None)
   page.screenshot(path=f'preview/desk-{width}.png',full_page=True)
