@@ -39,6 +39,7 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
         importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
         filters = arrayOf(android.text.InputFilter.LengthFilter(240))
     }
+    private val dictation=Dictation(host,prompt,status)
     private val go = Button(host).apply { isAllCaps = false }
     private val reply = TextView(host).apply { textSize = 18f }
     private val remove = Button(host).apply { text = "Remove model" }
@@ -66,6 +67,21 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
             reply.accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE
             addView(reply)
             addView(Button(host).apply {
+                text="Speak a command"
+                setOnClickListener { if(!busy)dictation.start() }
+            })
+            addView(Button(host).apply {
+                text="Automation and monitor"
+                setOnClickListener {
+                    if(!busy){
+                        dictation.cancel()
+                        reply.text=tools.command("monitor status")+"\n\n"+tools.command("automation help")
+                        reply.visibility=View.VISIBLE
+                        post { smoothScrollTo(0,reply.top) }
+                    }
+                }
+            })
+            addView(Button(host).apply {
                 text="Lock and clear chat"
                 setOnClickListener { lock() }
             })
@@ -85,6 +101,7 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
         })
         submit.setOnClickListener {
             if (busy) return@setOnClickListener
+            dictation.cancel()
             val q = prompt.text.toString().trim()
             val answer = tools.command(q.ifBlank { "help" })
             if (answer != null || (!model.isFile && !q.equals("test agent",true))) {
@@ -121,7 +138,9 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
         refresh()
     }
 
+    fun cancelVoice()=dictation.cancel()
     fun clearSession() {
+        dictation.cancel()
         epoch++
         visibility = View.GONE
         prompt.text.clear()
@@ -156,6 +175,7 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
     }
 
     private fun runTask() {
+        dictation.cancel()
         if (busy) return
         val downloading = !model.isFile && !prompt.text.toString().trim().equals("test agent",true)
         val question = prompt.text.toString().trim()

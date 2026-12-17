@@ -82,9 +82,11 @@ class PhoneTools(private val host: Activity) {
 
     // Only direct input from the unlocked panel reaches this dispatcher.
     fun command(q:String):String? {
+        Automation.command(host,q) { action -> command(action) }?.let { return it }
         val key = q.lowercase()
         return when {
             key=="help" -> """Try these commands
+Type automation help for shortcuts and power rules.
 remember My favourite colour is blue
 notes  ·  forget note 1
 calculate 15 * 6

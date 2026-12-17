@@ -88,7 +88,7 @@ class MainActivity : Activity() {
     }
     private var generation = 0
     private lateinit var speech:Speech
-    override fun onPause(){speech.stop();super.onPause()}
+    override fun onPause(){phone.cancelVoice();speech.stop();super.onPause()}
     override fun onDestroy(){phone.clearSession();jarvis.clearSession();releaseWeb();idle.removeCallbacks(expire);generation++;speech.close();super.onDestroy()}
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
