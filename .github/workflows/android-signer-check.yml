@@ -1,0 +1,21 @@
+name: Android signing tool check
+on:
+  push:
+    branches: [tools/android-signing-check-050]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check SDK signer
+        run: |
+          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" apksigner.jar
+          java -jar apksigner.jar version
+          sha256sum apksigner.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-sdk-signer
+          path: apksigner.jar
+          retention-days: 1
