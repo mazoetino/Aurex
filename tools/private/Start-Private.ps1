@@ -1,6 +1,11 @@
 #Requires -Version 5.1
-param([switch]$Bridge, [switch]$OpenJarvis)
+param([switch]$Bridge, [switch]$OpenJarvis, [switch]$AndroidUsb)
 $ErrorActionPreference = 'Stop'
+if ($AndroidUsb) {
+ $OpenJarvis = $true
+ $adb = (Get-Command adb.exe -CommandType Application | Select-Object -First 1).Source
+ if ((& $adb -d get-state) -ne 'device') { throw 'Connect one authorized USB device.' }
+}
 $node = (Get-Command node.exe -CommandType Application).Source
 if ($OpenJarvis -and $Bridge) { throw 'Choose one mode.' }
 $ollama = (Get-Command ollama.exe -CommandType Application).Source
@@ -55,7 +60,22 @@ try {
     } catch { Start-Sleep -Milliseconds 500 }
    }
    if (!$ready) { throw 'OpenJarvis failed to start.' }
-   & $node (Join-Path $PSScriptRoot 'openjarvis.mjs')
+   if ($AndroidUsb) {
+    $session = $env:AUREX_JARVIS_SESSION
+    Remove-Item Env:AUREX_JARVIS_SESSION
+    & $adb -d reverse --no-rebind tcp:18765 tcp:18765
+    if ($LASTEXITCODE) { throw 'USB mapping failed. Check adb reverse --list.' }
+    try {
+     $env:AUREX_JARVIS_SESSION = $session
+     & $node (Join-Path $PSScriptRoot 'android-usb.mjs')
+     if ($LASTEXITCODE) { throw 'USB bridge stopped unexpectedly.' }
+    } finally {
+     Remove-Item Env:AUREX_JARVIS_SESSION -ErrorAction SilentlyContinue
+     & $adb -d reverse --remove tcp:18765
+    }
+   } else {
+    & $node (Join-Path $PSScriptRoot 'openjarvis.mjs')
+   }
    if ($LASTEXITCODE) { throw 'OpenJarvis chat exited unexpectedly.' }
   } finally {
    Remove-Item Env:AUREX_JARVIS_SESSION -ErrorAction SilentlyContinue
