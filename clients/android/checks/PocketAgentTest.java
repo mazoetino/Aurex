@@ -9,7 +9,7 @@ public class PocketAgentTest {
         check(PocketAgent.delay("remind me in 170 hours x")==0);
         check(PocketAgent.calc("0.1 + 0.2").equals("0.3"));
         check(PocketAgent.calc("12 / 0").contains("zero"));
-        check(PocketAgent.calc("1 + exec()").startsWith("Try"));
+        check(PocketAgent.calc("1 + exec()").equals("Invalid expression."));
         AtomicInteger turns = new AtomicInteger();
         String a = PocketAgent.answer("math","","",p -> turns.incrementAndGet()==1 ?
             "TOOL: calculator\nINPUT: 7 * 6" : "FINAL_ANSWER: 42");

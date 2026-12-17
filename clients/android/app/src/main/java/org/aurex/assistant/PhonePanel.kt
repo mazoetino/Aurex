@@ -31,7 +31,7 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
     }
     private val status = TextView(host).apply { textSize = 16f }
     private val prompt = EditText(host).apply {
-        hint = "Type help for commands…"
+        hint = "Message…"
         minLines = 2
         maxLines = 5
         inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
@@ -71,13 +71,31 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
                 setOnClickListener { if(!busy)dictation.start() }
             })
             addView(Button(host).apply {
-                text="Automation and monitor"
+                text="Automations"
                 setOnClickListener {
                     if(!busy){
                         dictation.cancel()
-                        reply.text=tools.command("monitor status")+"\n\n"+tools.command("automation help")
+                        reply.text=tools.command("monitor status")+"\n\n"+tools.command("automations")+"\n\n"+tools.command("routines")
                         reply.visibility=View.VISIBLE
                         post { smoothScrollTo(0,reply.top) }
+                    }
+                }
+            })
+            addView(Button(host).apply {
+                text="Power monitor"
+                setOnClickListener {
+                    if (!busy) {
+                        dictation.cancel()
+                        val action=if(WatchService.live) "Stop monitor" else "Start monitor"
+                        android.app.AlertDialog.Builder(host).setTitle("Power monitor")
+                            .setMessage(tools.command("monitor status"))
+                            .setNegativeButton("Cancel",null)
+                            .setPositiveButton(action) { _, _ ->
+                                if(visibility==View.VISIBLE && !host.isFinishing && !host.isDestroyed){
+                                    reply.text=tools.command(action)
+                                    reply.visibility=View.VISIBLE
+                                }
+                            }.show()
                     }
                 }
             })
@@ -86,7 +104,7 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
                 setOnClickListener { lock() }
             })
             addView(TextView(host).apply {
-                text="OpenJarvis · Qwen 2.5 0.5B  /  Type help for routines. Check important answers."
+                text="OpenJarvis · Qwen 2.5 0.5B"
                 gravity=android.view.Gravity.CENTER
             })
             addView(meter)
@@ -103,11 +121,12 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
             if (busy) return@setOnClickListener
             dictation.cancel()
             val q = prompt.text.toString().trim()
-            val answer = tools.command(q.ifBlank { "help" })
+            if(q.isBlank()) return@setOnClickListener
+            val answer = tools.command(q)
             if (answer != null || (!model.isFile && !q.equals("test agent",true))) {
-                reply.text = answer ?: "Download the model below for chat. Type help for built-in commands."
+                reply.text = answer ?: "Chat model unavailable."
                 reply.visibility = View.VISIBLE
-                if (answer != null && !answer.startsWith("Allow notifications")) prompt.text.clear()
+                if (answer != null && !answer.startsWith("Notification permission")) prompt.text.clear()
                 post { if (visibility == View.VISIBLE) smoothScrollTo(0, (reply.top - dp(88)).coerceAtLeast(0)) }
             } else runTask()
         }
@@ -169,8 +188,8 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
             transferring -> "Downloading model…"
             busy -> "Working…"
             ready -> "Ready for offline chat"
-            partial.length() > 0 -> "${meter.progress} of about 547 MB saved. Resume over Wi-Fi."
-            else -> "Commands work now. For chat, download Qwen from Hugging Face over Wi-Fi below."
+            partial.length() > 0 -> "${meter.progress} of about 547 MB saved."
+            else -> "Local commands available"
         }
     }
 
@@ -180,7 +199,7 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
         val downloading = !model.isFile && !prompt.text.toString().trim().equals("test agent",true)
         val question = prompt.text.toString().trim()
         if (!downloading && (question.isBlank() || question.toByteArray().size > 320)) {
-            status.text = "Enter a short question (up to 320 UTF-8 bytes)."
+            status.text = "Maximum message size is 320 bytes."
             return
         }
         val session = epoch
@@ -208,25 +227,25 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
                             }
                         }
                     }
-                    "Model verified. Try asking a question in airplane mode."
+                    "Model verified."
                 } else {
                     LocalAgent.run(host.applicationContext, question)
                 }
             } catch (_: ModelTransfer.Paused) {
                 "Paused. Your progress is saved on this phone."
             } catch (_: ModelTransfer.RestartRequired) {
-                "The server could not resume. Try again, or tap Remove model to discard saved progress and start over."
+                "Resume unavailable. Saved progress retained."
             } catch (_: ModelTransfer.StorageFull) {
-                "Free some storage on this phone and try again. Saved progress is safe."
+                "Insufficient storage. Saved progress retained."
             } catch (_: LinkageError) {
                 "This Android build does not support the model runtime on your device."
             } catch (_: OutOfMemoryError) {
-                "Low memory. Close other apps and try again."
+                "Low memory."
             } catch (_: SecurityException) {
-                "Verification failed. Tap Remove model and download again on a trusted network."
+                "Model verification failed."
             } catch (_: Exception) {
-                if (downloading) "Download interrupted. Check Wi-Fi and free space, then retry."
-                else "Local generation failed. Close other apps and try a shorter question."
+                if (downloading) "Download interrupted."
+                else "Local generation failed."
             }
             host.runOnUiThread {
                 busy = false

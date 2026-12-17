@@ -25,7 +25,7 @@ class WatchService:Service() {
             }
             if(q=="monitor status"){
                 val start=p.getLong("start",-1)
-                if(start<0)return "No session yet. Type start monitor."
+                if(start<0)return "No session yet."
                 val last=p.getLong("last",start)
                 val span=last-start
                 val gap=p.getLong("gap",0)
@@ -38,19 +38,19 @@ class WatchService:Service() {
                 }
                 return "$state · $verdict\nObserved ${span/60000} min · ${p.getInt("count",0)} checks\nLongest interval ${gap/1000}s · $restarts restarts\nOne check per minute. Sleep can delay checks. This measures the power monitor only."
             }
-            if(live)return "Monitor already active. Type monitor status."
+            if(live)return "Monitor already active."
             if(Build.VERSION.SDK_INT>=33 && a.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
                 a.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),732)
-                return "Allow notifications, then submit start monitor again."
+                return "Notification permission required."
             }
             val manager=a.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel(channel,"Power automation",NotificationManager.IMPORTANCE_LOW))
             if(!manager.areNotificationsEnabled() || manager.getNotificationChannel(channel)?.importance==NotificationManager.IMPORTANCE_NONE)
-                return "Enable power automation notifications first."
+                return "Power notifications disabled."
             return try {
                 a.startForegroundService(intent.setAction("start"))
-                "Starting power monitor. Check monitor status. Stop anytime from the notification."
-            }catch(_:RuntimeException){ "Could not start. Keep AUREX visible and retry." }
+                "Starting power monitor."
+            }catch(_:RuntimeException){ "Could not start." }
         }
     }
     private val handler=Handler(Looper.getMainLooper())
@@ -89,7 +89,7 @@ class WatchService:Service() {
         val action=PendingIntent.getService(this,1,Intent(this,WatchService::class.java).setAction(stop),PendingIntent.FLAG_IMMUTABLE)
         val tap=PendingIntent.getActivity(this,2,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE)
         val notice=Notification.Builder(this,channel).setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle("AUREX power monitor").setContentText("Watching charger changes · Tap to open")
+            .setContentTitle("AUREX power monitor").setContentText("Watching charger changes")
             .setContentIntent(tap).setOngoing(true)
             .addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this,android.R.drawable.ic_delete),"Stop",action).build()).build()
         try {

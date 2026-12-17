@@ -22,7 +22,7 @@ class Speech(private val host:Activity, box:LinearLayout, private val field:Edit
  private var mic:SpeechRecognizer?=null
  private val status=TextView(host)
  private val aloud=CheckBox(host).apply { isChecked=true; text="Speak replies via AUREX Piper" }
- private val listen=Button(host).apply { text="Tap to talk" }
+ private val listen=Button(host).apply { text="Speak" }
  @Volatile private var sequence=0
  private var player:MediaPlayer?=null
  private val renderer=Executors.newSingleThreadExecutor()
@@ -36,7 +36,7 @@ class Speech(private val host:Activity, box:LinearLayout, private val field:Edit
   box.addView(aloud)
   box.addView(listen)
   box.addView(status)
-  status.text="Try Hello or What time is it? Review other messages before sending."
+  status.text=""
   listen.setOnClickListener { if(mic!=null)stop() else begin() }
   box.addView(Button(host).apply {text="Stop speech";setOnClickListener {stop()}})
   aloud.setOnCheckedChangeListener {_,enabled->if(!enabled)silence()}
@@ -69,7 +69,7 @@ class Speech(private val host:Activity, box:LinearLayout, private val field:Edit
    }.getOrNull()
    host.runOnUiThread {
     if(sequence!=id || !host.hasWindowFocus())return@runOnUiThread
-    if(audio==null){status.append("\nPiper unavailable. Check pairing and connection.");return@runOnUiThread}
+    if(audio==null){status.append("\nPiper unavailable.");return@runOnUiThread}
     runCatching {
      val p=MediaPlayer()
      player=p
@@ -98,19 +98,19 @@ class Speech(private val host:Activity, box:LinearLayout, private val field:Edit
   mic=null
   current?.destroy()
   silence()
-  listen.text="Tap to talk"
+  listen.text="Speak"
   status.text=""
  }
  fun close(){stop();renderer.shutdownNow()}
  private fun begin(){
   stop()
   if(Build.VERSION.SDK_INT<31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(host)){
-   status.text="On-device recognition is unavailable. Type your command."
+   status.text="On-device recognition is unavailable."
    return
   }
   if(host.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
    host.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),71)
-   status.text="Allow microphone access, then tap again."
+   status.text="Microphone permission required."
    return
   }
   try {
@@ -127,7 +127,7 @@ class Speech(private val host:Activity, box:LinearLayout, private val field:Edit
     override fun onError(error:Int){
      if(mic!==r)return
      stop()
-     status.text="Check microphone access and the offline English speech pack."
+     status.text="Speech unavailable."
     }
     override fun onResults(results:Bundle?){
      if(mic!==r)return
@@ -145,7 +145,7 @@ class Speech(private val host:Activity, box:LinearLayout, private val field:Edit
       .replace("times","*").replace("plus","+").replace("minus","-").replace("divided by","/").replace("×","*") else raw
      if(field.length()>0)field.append(" ")
      field.append(draft)
-     status.text="Review the message before sending."
+     status.text="Voice input ready."
     }
    })
    listen.text="Listening · cancel"

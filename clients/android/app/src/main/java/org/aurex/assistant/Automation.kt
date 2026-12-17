@@ -20,7 +20,7 @@ object Automation {
         }
     }
     private fun execute(c:Context,body:String,launch:((String)->String?)?):String {
-        if(!valid(body,launch==null)) return "Unsupported steps. Type automation help."
+        if(!valid(body,launch==null)) return "Unsupported steps."
         val results=mutableListOf<String>()
         for(step in steps(body)) {
             try {
@@ -58,29 +58,18 @@ object Automation {
         val q=input.lowercase().trim()
         val p=prefs(host)
         return when {
-            q=="automation help" -> """Try these commands
-save focus as media 20 then briefing then open calendar
-run focus
-delete shortcut focus
-when charging media 30 then briefing
-when unplugged media 10
-clear charging
-clear unplugged
-automations
-start monitor · monitor status · stop monitor
-
-Power rules run only while the monitor is active. They change media volume or record battery, time and briefing results. Only manual shortcuts can open apps, as their final step. Settings and latest result stay on this phone."""
-            q=="automations" -> p.all.toSortedMap().entries.joinToString("\n") { "${it.key} · ${it.value}" }.ifBlank { "No actions saved. Type automation help." }
+            q=="automation help" -> "Shortcuts · Charging · Power monitor"
+            q=="automations" -> p.all.toSortedMap().entries.joinToString("\n") { "${it.key} · ${it.value}" }.ifBlank { "No actions saved." }
             q.startsWith("save ") && " as " in q -> {
                 val name=q.substringAfter("save ").substringBefore(" as ").trim()
                 val body=q.substringAfter(" as ").trim()
-                if(!label.matches(name)||!valid(body,false)) return "Invalid shortcut. Type automation help."
+                if(!label.matches(name)||!valid(body,false)) return "Invalid shortcut."
                 if(!p.contains("shortcut $name") && p.all.size>=35) return "Remove an old shortcut first."
                 p.edit().putString("shortcut $name",body).apply()
-                "Saved. Type run $name."
+                "Saved."
             }
             q.startsWith("run ") -> {
-                val body=p.getString("shortcut "+q.drop(4),null) ?: return "Unknown shortcut. Type automations."
+                val body=p.getString("shortcut "+q.drop(4),null) ?: return "Unknown shortcut."
                 execute(host,body,launch)
             }
             q.startsWith("delete shortcut ") -> {
@@ -92,7 +81,7 @@ Power rules run only while the monitor is active. They change media volume or re
                 val body=q.substringAfter("when $key ").trim()
                 if(!valid(body,true))return "Power rules allow media 0–100, battery, time and briefing only."
                 p.edit().putString("on $key",body).apply()
-                "Saved for the next $key event. "+if(WatchService.live)"Monitor active." else "Type start monitor to enable."
+                "Saved for the next $key event. "+if(WatchService.live)"Monitor active." else "Monitor inactive."
             }
             q=="clear charging" || q=="clear unplugged" -> {
                 p.edit().remove("on "+q.drop(6)).apply()

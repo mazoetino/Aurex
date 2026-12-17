@@ -40,7 +40,7 @@ object LocalAgent {
             .setPreferredBackend(LlmInference.Backend.CPU).setMaxTokens(768).build()
         val engine=LlmInference.createFromOptions(app,options)
         return try {
-            ask(question,ModelBridge { input -> engine.generateResponse(input) }).ifBlank { "Try a shorter question." }
+            ask(question,ModelBridge { input -> engine.generateResponse(input) }).ifBlank { "No response." }
         } finally { engine.close() }
     }
 }

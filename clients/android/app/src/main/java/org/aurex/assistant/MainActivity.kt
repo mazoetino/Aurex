@@ -119,17 +119,17 @@ class MainActivity : Activity() {
                 if(origin==null || origin.scheme!="https" || origin.host==null ||
                     origin.userInfo!=null || origin.port !in listOf(-1,443) ||
                     origin.rawPath !in listOf("","/") || origin.query!=null || origin.fragment!=null) {
-                    result.text="Enter only the trusted HTTPS origin"
+                    result.text="Invalid HTTPS origin"
                     return@setOnClickListener
                 }
                 val secret=token.text.toString()
                 val value=message.text.toString().trim()
                 if(origin.host!="aurex-assistant.onrender.com" || origin.rawAuthority !in listOf("aurex-assistant.onrender.com","aurex-assistant.onrender.com:443")){
-                    result.text="Use the official AUREX workspace for this build"
+                    result.text="Unsupported workspace"
                     return@setOnClickListener
                 }
                 if(secret.length<32 || (key!=null && value.isEmpty())) {
-                    result.text="Check your token and input"
+                    result.text="Invalid token or input"
                     return@setOnClickListener
                 }
                 val current=++generation
@@ -196,13 +196,12 @@ class MainActivity : Activity() {
         val halo=Halo(this)
         gate.addView(halo)
         label("Welcome back.",28f).setTextColor(android.graphics.Color.WHITE)
-        label("Chat offline after one download. No account or PC needed.",16f)
         val feedback=label("",15f).apply {
             visibility=View.GONE
             accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         val credential=CheckBox(this).apply {
-            text="Use PIN, pattern or password"
+            text="PIN, pattern or password"
             setTextColor(mist)
             visibility=if(Build.VERSION.SDK_INT>=30)View.VISIBLE else View.GONE
         }
@@ -278,14 +277,14 @@ class MainActivity : Activity() {
             if(awaitingCredential || prompt!=null || unlocked)return@attempt
             feedback.visibility=View.GONE
             if(manager?.isDeviceSecure!=true){
-                problem("Set a PIN, pattern or password in Android Settings, then return here. A fingerprint is optional.")
+                problem("Android screen lock required.")
                 return@attempt
             }
             if(Build.VERSION.SDK_INT<30){
                 @Suppress("DEPRECATION")
-                val intent=manager.createConfirmDeviceCredentialIntent("Unlock AUREX","Verify your device screen lock")
+                val intent=manager.createConfirmDeviceCredentialIntent("Unlock AUREX","Device authentication")
                 if(intent==null){
-                    problem("Device verification unavailable. Check Android screen lock settings.")
+                    problem("Device verification unavailable.")
                     return@attempt
                 }
                 selected=mode
@@ -296,7 +295,7 @@ class MainActivity : Activity() {
                 }catch(e:RuntimeException){
                     awaitingCredential=false
                     selected=Mode.HOME
-                    problem("Device authentication unavailable. Try again.")
+                    problem("Device authentication unavailable.")
                 }
             }else{
                 val signal=CancellationSignal()
@@ -321,14 +320,14 @@ class MainActivity : Activity() {
                                    errorCode==BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE ||
                                    errorCode==BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT){
                                     credential.isChecked=true
-                                    problem("Use your screen lock instead. Tap your preferred mode again.")
+                                    problem("Screen lock selected.")
                                 }else problem(errString.toString())
                             }
                         })
                 }catch(e:RuntimeException){
                     prompt=null
                     credential.isChecked=true
-                    problem("Verification unavailable. Try your screen lock again.")
+                    problem("Verification unavailable.")
                 }
             }
         }

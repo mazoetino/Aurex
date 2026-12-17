@@ -22,7 +22,7 @@ class OpenJarvisPanel(private val activity: Activity, lock: () -> Unit) : Scroll
         isSaveEnabled = false
     }
     private val question = EditText(activity).apply {
-        hint = "Ask a question"
+        hint = "Question"
         isSaveEnabled = false
         filters = arrayOf(android.text.InputFilter.LengthFilter(2000))
     }
@@ -41,7 +41,7 @@ class OpenJarvisPanel(private val activity: Activity, lock: () -> Unit) : Scroll
                 setTextColor(android.graphics.Color.rgb(145,237,248))
             })
             addView(TextView(activity).apply {
-                text = "Start Android USB mode on your PC. Only this question goes to the PC. OpenJarvis may log it. Use test data."
+                text = "OpenJarvis on the connected PC may log questions."
             })
             addView(pairing)
             addView(question)
@@ -71,7 +71,7 @@ class OpenJarvisPanel(private val activity: Activity, lock: () -> Unit) : Scroll
         val hex = pairing.text.toString().trim().replace(" ", "")
         val prompt = question.text.toString().trim()
         if (!hex.matches(Regex("[a-fA-F0-9]{32}")) || prompt.isBlank()) {
-            answer.text = "Enter the USB key and a question."
+            answer.text = "USB key and question required."
             return
         }
         val key = ByteArray(16) { hex.substring(it*2, it*2+2).toInt(16).toByte() }
@@ -82,7 +82,7 @@ class OpenJarvisPanel(private val activity: Activity, lock: () -> Unit) : Scroll
         thread {
             val output = runCatching {
                 socket.use { exchange(it, key, prompt) }
-            }.getOrDefault("Check your USB cable, PC session and key. No cloud retry.")
+            }.getOrDefault("USB connection unavailable.")
             key.fill(0)
             activity.runOnUiThread {
                 if (active === socket) {

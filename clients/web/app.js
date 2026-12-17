@@ -29,8 +29,8 @@ async function api(path,body,method){
   const info=await res.json().catch(()=>null);
   if(info?.resetAt)throw new DailyLimit('Daily AI limit reached. Resets '+new Date(info.resetAt).toLocaleString()+'. Built-in commands still work.');
  }
- if(path==='chat'&&res.status===503)throw Error('AI temporarily unavailable. Try again or use built-in commands.');
- if(!res.ok)throw Error(({401:'Invalid owner token.',409:'The entry changed or already exists. Search and review before editing.',404:'Feature unavailable or item missing.',429:'Busy. Try again shortly.',503:'Check owner and provider configuration.'})[res.status]||'Request failed ('+res.status+').');
+ if(path==='chat'&&res.status===503)throw Error('AI temporarily unavailable. ');
+ if(!res.ok)throw Error(({401:'Invalid owner token.',409:'The entry changed or already exists. Search and review before editing.',404:'Feature unavailable or item missing.',429:'Busy.',503:'Check owner and provider configuration.'})[res.status]||'Request failed ('+res.status+').');
  return res.json();
 }
 function bind(id,action,event='click'){
@@ -64,7 +64,7 @@ function panel(tasks){
  el('jobs').setAttribute('aria-pressed',String(tasks));
 }
 bind('login',async()=>{
- if(!window.isSecureContext)throw Error('Use HTTPS or localhost.');
+ if(!window.isSecureContext)throw Error('Secure connection required.');
  token=el('token').value;
  el('token').value='';
  const {conversations}=await api('conversations');
@@ -73,7 +73,7 @@ bind('login',async()=>{
  externalChat=capabilities.cloud==='conversation';
  if(externalChat){
   void showUsage();
-  el('externalState').textContent='Gemini with Groq fallback. Only the message you send is shared. Never enter passwords. Use installed browser AI for private questions.';
+  el('externalState').textContent='Gemini with Groq fallback. Only the message you send is shared. Passwords are not filtered.';
   el('cloudNotice').hidden=false;
  }
  if(capabilities.cloud==='reviewed-topics'){
@@ -84,10 +84,10 @@ bind('login',async()=>{
  try{el('localChat').checked=!externalChat&&await window.LanguageModel?.availability()==='available'}catch{}
  commandsOnly=capabilities.reasoning==='commands';
  el('mode').textContent=[externalChat?'Gemini · Groq':commandsOnly?'Built-in commands · AI chat off':'Local AI enabled',capabilities.executor?'Worker configured':'Queue only',externalChat?'Single-message AI':'Cloud chat off'].join('   /   ');
- el('message').placeholder=commandsOnly&&!externalChat?'Try “my tasks”':'Ask AUREX…';
+ el('message').placeholder=commandsOnly&&!externalChat?'Command…':'Ask AUREX…';
  el('speak').hidden=!capabilities.voice;
- el('voiceStatus').textContent=capabilities.voice?'':'File processing is off. Use Tap to talk above.';
- el('workerStatus').textContent=!capabilities.executor?'Worker off. Tasks remain queued.':commandsOnly?'Use /calc or /margin as the task title for automatic calculations. Public indicator research also runs here. Other tasks stay queued.':'The worker processes calculations and local AI plans.';
+ el('voiceStatus').textContent=capabilities.voice?'':'File processing is off.';
+ el('workerStatus').textContent=!capabilities.executor?'Worker off. Tasks remain queued.':commandsOnly?'Calculations and public indicator research only.':'The worker processes calculations and local AI plans.';
  el('pause').hidden=el('resume').hidden=!capabilities.executor;
  for(const c of conversations)el('thread').add(new Option(c.title,c.id));
  for(const name of Object.keys(agents)){
@@ -143,8 +143,8 @@ async function say(text,finished){
  function fail(){
   if(request.signal.aborted)return;
   stopPlayback();
-  if(finished)pauseLive('Playback unavailable. Tap to resume.');
-  hearing.textContent='Voice unavailable. Tap Read last reply to try again.';
+  if(finished)pauseLive('Playback unavailable.');
+  hearing.textContent='Voice unavailable.';
  }
  async function play(blob,rest){
   if(request.signal.aborted||document.hidden)return;
@@ -208,7 +208,7 @@ window.addEventListener('resize',resizeMessage);
 el('send').addEventListener('reset',()=>requestAnimationFrame(resizeMessage));
 bind('send',async()=>{
  let message=el('message').value.trim();
- if(!message)return 'Enter a message.';
+ if(!message)return 'Message required.';
  if(identityQuestion(message)){
   const name=el('memory').hidden?undefined:await greetingName();
   localReply(message,name?'I know you as '+name+'. Good to hear from you!':'I don’t have a confirmed name saved yet. In My memory, add a personal entry called “Preferred greeting name” and select “Provided by me”.','Memory search');
@@ -241,7 +241,7 @@ bind('send',async()=>{
     return 'Cloud limit reached. Answered privately on this device.';
    }
    return;
-  }else return 'No AI provider active. Try “my tasks”, “calculate 8 times 4” or enable installed browser AI in Settings.';
+  }else return 'No AI provider active. Command…, “calculate 8 times 4” or enable installed browser AI in Settings.';
  }
  if(!el('thread').value){
   const {conversation:c}=await api('conversations',{title:message.slice(0,80)});
@@ -293,7 +293,7 @@ for(const op of ['pause','resume'])bind(op,async()=>{
 bind('speak',async()=>{
  if(recorder?.state==='recording')return 'Stop recording first.';
  const file=el('clip').files[0];
- if(!file||file.size>5242880)return 'Choose audio up to 5 MiB.';
+ if(!file||file.size>5242880)return 'Audio limit 5 MiB.';
  const bytes=new Uint8Array(await file.arrayBuffer());
  let raw='';
  for(const byte of bytes)raw+=String.fromCharCode(byte);
@@ -333,7 +333,7 @@ record.onclick=async()=>{
   stopTimer=setTimeout(()=>{if(recorder.state==='recording')recorder.stop()},60000);
  }catch{
   stream?.getTracks().forEach(track=>track.stop());
-  el('recording').textContent='Microphone unavailable. Choose an audio file.';
+  el('recording').textContent='Microphone unavailable.';
  }finally{record.disabled=false}
 };
 document.addEventListener('visibilitychange',()=>{
@@ -391,7 +391,7 @@ function endVoice(){
  const previous=session;
  session=null;
  clearTimeout(timer);
- listen.textContent='Tap to talk';
+ listen.textContent='Speak';
  if(previous){
   previous.abort();
   if(checkingMic){el('checkResult').textContent='Microphone stopped.';checkingMic=false}
@@ -408,7 +408,7 @@ function interpret(input){
  if(/^(what time is it|time)$/.test(words))reply='It is '+new Date().toLocaleTimeString('en',{hour:'numeric',minute:'2-digit'});
  if(/^(hello|hi|hey)( aurex)?$/.test(words))reply='Hi there! What can I help you with today?';
  if(/^(what is the date|date)$/.test(words))reply=new Date().toLocaleDateString('en',{dateStyle:'full'});
- if(/^(what can you do|how can you help me)$/.test(words))reply='I can calculate a margin, list your tasks or save a note. Try “calculate 6 times 7”.';
+ if(/^(what can you do|how can you help me)$/.test(words))reply='I can calculate a margin, list your tasks or save a note.';
  if(/^(thank you|thanks)$/.test(words))reply='You’re welcome.';
  if(reply)return {reply};
  const commands=new Map([['my tasks','/tasks'],['my notes','/notes'],['help','/help']]);
@@ -445,7 +445,7 @@ async function startListening(wake,testing=false){
  endVoice();
  const request=voiceRequest;
  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
- const unavailable='Offline English recognition unavailable. Use a browser with on-device speech or type your command.';
+ const unavailable='Offline English recognition unavailable.';
  listen.disabled=true;
  try{
   if(!Recognition?.available||!('processLocally' in Recognition.prototype)){
@@ -457,12 +457,12 @@ async function startListening(wake,testing=false){
   if(state==='downloadable'&&Recognition.install){
    if(confirm('Download the English speech pack to this device?')){
     hearing.textContent='Installing speech pack…';
-    hearing.textContent=await Recognition.install(options)?'Ready. Tap to talk.':unavailable;
+    hearing.textContent=await Recognition.install(options)?'Ready.':unavailable;
    }else hearing.textContent=unavailable;
    return;
   }
   if(state!=='available'||document.hidden||el('talk').hidden){
-   hearing.textContent=state==='downloading'?'Speech pack downloading. Try again shortly.':unavailable;return;
+   hearing.textContent=state==='downloading'?'Speech pack downloading.':unavailable;return;
   }
   const r=new Recognition();
   r.lang='en-US';
@@ -477,10 +477,10 @@ async function startListening(wake,testing=false){
    if(wake&&!/^aurex(?:[,.!? ]|$)/i.test(input))return;
    const phrase=wake?input.replace(/^aurex[,.!? ]*/i,''):input;
    endVoice();
-   if(!phrase){hearing.textContent='Say AUREX and your request together.';return}
+   if(!phrase){hearing.textContent='No request detected.';return}
    if(testing){
     checkingMic=false;
-    el('checkResult').textContent=/^good morning[.!?]?$/i.test(phrase)?'Test phrase recognized on this device.':'Phrase did not match. Try again in a quiet room.';
+    el('checkResult').textContent=Boolean(phrase.trim())?'Speech detected.':'No speech detected.';
     return;
    }
    if(live.open&&liveActive){liveTurn(phrase);return}
@@ -493,14 +493,14 @@ async function startListening(wake,testing=false){
    if(liveActive)pauseLive(hearing.textContent);
    if(testing)el('checkResult').textContent=hearing.textContent;
   };
-  r.onend=()=>{if(session===r){endVoice();if(liveActive)pauseLive('Paused. Tap to resume.')}};
+  r.onend=()=>{if(session===r){endVoice();if(liveActive)pauseLive('Paused.')}};
   session=r;
   setOrb('listening');
   listen.textContent='Cancel listening';
   document.body.classList.add('listening');
   if(wake)el('wake').textContent='Stop wake mode';
-  hearing.textContent=wake?'Microphone on for up to 2 minutes. Say “AUREX, what time is it?”':'Listening for one phrase…';
-  if(testing)hearing.textContent='Microphone on. Say “good morning”.';
+  hearing.textContent=wake?'Microphone on for up to 2 minutes.':'Listening for one phrase…';
+  if(testing)hearing.textContent='Microphone on.';
   timer=setTimeout(()=>liveActive?pauseLive('Paused after silence.'):endVoice(),wake?120000:20000);
   r.start();
  }catch{endVoice();hearing.textContent=unavailable}
@@ -709,7 +709,7 @@ document.addEventListener('visibilitychange',()=>{
 el('followTime').oninput=()=>{reviewRequest=undefined};
 bind('scheduleReview',async()=>{
  const time=new Date(el('followTime').value);
- if(!(time.getTime()>Date.now()))return el('followStatus').textContent='Choose a future local time.';
+ if(!(time.getTime()>Date.now()))return el('followStatus').textContent='Future time required.';
  reviewRequest??=crypto.randomUUID();
  try{
   await api('tasks',{title:'Review patterns and outcomes',followUp:'review',requestId:reviewRequest,runAt:time.toISOString()});
@@ -857,7 +857,7 @@ async function browserReply(input,display=true){
   return answer;
  }catch{
   clearModel();
-  throw Error('Browser AI unavailable. Check for an installed device model or use built-in commands.');
+  throw Error('Browser AI unavailable.');
  }
 }
 document.addEventListener('keydown',event=>{
@@ -991,7 +991,7 @@ el('memory').addEventListener('toggle',()=>{if(!el('memory').open)dismissArchive
 async function archiveKey(salt){
  const value=el('archiveKey').value;
  el('archiveKey').value='';
- if(value.length<16||value.length>256||value===token)throw Error('Use a separate backup password of at least 16 characters.');
+ if(value.length<16||value.length>256||value===token)throw Error('Separate backup password required, minimum 16 characters.');
  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(value),'PBKDF2',false,['deriveKey']);
  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},base,
   {name:'AES-GCM',length:256},false,['encrypt','decrypt']);
@@ -1069,7 +1069,7 @@ let checkingMic=false;
 el('checkSpeaker').onclick=()=>{
  endVoice();
  checkingMic=false;
- el('checkResult').textContent='Listen for “Good morning”. If silent, check the device volume and connection.';
+ el('checkResult').textContent='Testing playback…';
  say('Good morning. This is your AUREX. It’s good to hear from you.');
 };
 el('checkMic').onclick=async()=>{
@@ -1209,7 +1209,7 @@ liveButton.onclick=()=>{
 };
 let memoryCursor=null;
 el('readMemory').onchange=()=>{
- if(!el('readMemory').checked&&memoryCursor&&liveActive)pauseLive('Memory audio off · tap to resume');
+ if(!el('readMemory').checked&&memoryCursor&&liveActive)pauseLive('Memory audio off');
 };
 async function recallLive(text,id){
  const words=text.trim().replace(/^aurex[, ]+/i,'').replace(/[?!.]+$/,'').trim();
@@ -1226,12 +1226,12 @@ async function recallLive(text,id){
   if(el('readMemory').checked)liveSpeak(answer,id);
   else{
    el('liveWords').textContent=answer;
-   pauseLive('Private memory · tap Resume to continue');
+   pauseLive('Private memory');
   }
   return true;
  }
  if(search)memoryCursor=null;
- if(!query||query.length>160)return show('Say “Recall” followed by a topic of up to 160 characters.');
+ if(!query||query.length>160)return show('Topic required, up to 160 characters.');
  if(el('memory').hidden)return show('Saved memory is unavailable.');
  const rows=await lookup(query);
  if(!liveActive||id!==liveEpoch)return true;
@@ -1267,7 +1267,7 @@ async function liveTurn(text){
    liveSpeak(name?'I know you as '+name+'.':'I don’t have a confirmed greeting name yet.',id);
   }else if(reply)liveSpeak(reply,id);
   else if(draft.startsWith('/')&&!/^\/(calc|margin) /.test(draft))liveSpeak('Please review that command in the conversation window.',id);
-  else if(!draft.startsWith('/')&&(!externalChat||el('localChat').checked))pauseLive('External chat off. Use the conversation window for private AI.');
+  else if(!draft.startsWith('/')&&(!externalChat||el('localChat').checked))pauseLive('External chat off.');
   else{
    const local=draft.startsWith('/');
    const result=local?await api('chat',{message:draft}):await api('live',{message:draft,history:liveHistory});

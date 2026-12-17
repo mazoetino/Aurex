@@ -17,24 +17,24 @@ object Routines {
         if(q.equals("routines",true)) return slots.filter { data.contains("task$it") }.joinToString("\n\n") {
             val state=if(scheduler(c).getPendingJob(it)==null) "Stopped" else "Scheduled"
             "#$it · $state · every ${data.getLong("interval$it",0)} min\n${data.getString("task$it","")}\n${data.getString("last$it","No results yet")}"
-        }.ifEmpty { "No routines. Try every 60 minutes battery" }
+        }.ifEmpty { "No routines." }
         if(q.startsWith("stop routine ",true)){
             val id=q.substringAfterLast(' ').removePrefix("#").toIntOrNull()
-            if(id==null || id !in slots || !data.contains("task$id")) return "Type routines to find the number."
+            if(id==null || id !in slots || !data.contains("task$id")) return "Unknown routine."
             data.edit().remove("token$id").remove("task$id").remove("last$id").remove("interval$id").apply()
             scheduler(c).cancel(id)
             return "Routine and saved result removed."
         }
         val match=Regex("every ([0-9]{1,4}) minutes (battery|briefing|ask .+)",RegexOption.IGNORE_CASE).matchEntire(q)
-            ?: return "Try every 60 minutes briefing or every 120 minutes ask Suggest a stretch"
+            ?: return "Invalid routine."
         val minutes=match.groupValues[1].toLong()
         val task=match.groupValues[2]
-        if(minutes !in 15L..1440L) return "Choose 15 to 1440 minutes."
+        if(minutes !in 15L..1440L) return "Interval range 15–1440 minutes."
         if(task.startsWith("ask ",true)){
-            if(!File(c.noBackupFilesDir,"qwen-05b-q8.task").isFile) return "Download the model first."
-            if(task.toByteArray().size>320) return "Use a shorter question."
+            if(!File(c.noBackupFilesDir,"qwen-05b-q8.task").isFile) return "Model required."
+            if(task.toByteArray().size>320) return "Question too long."
         }
-        val id=slots.firstOrNull { !data.contains("task$it") } ?: return "Stop a routine first."
+        val id=slots.firstOrNull { !data.contains("task$it") } ?: return "Routine limit reached."
         val token=UUID.randomUUID().toString()
         val job=JobInfo.Builder(id,ComponentName(c,RoutineJob::class.java))
             .setPersisted(true).setPeriodic(minutes*60000L)
@@ -47,7 +47,7 @@ object Routines {
             data.edit().remove("token$id").remove("task$id").remove("interval$id").apply()
             return "Android could not schedule this routine."
         }
-        return "Scheduled #$id. Android may delay runs. Type routines for results or stop routine $id to remove."
+        return "Scheduled #$id. Android may delay runs."
     }
     fun active(c:Context,id:Int,token:String)=prefs(c).getString("token$id",null)==token
     fun task(c:Context,id:Int)=prefs(c).getString("task$id",null)

@@ -12,11 +12,11 @@ android {
         minSdk = 26
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.5.0"
+        versionCode = 11
+        versionName = "0.5.1"
     }
     buildTypes {
-        getByName("debug") { applicationIdSuffix = ".phonepreview.v050"; resValue("string", "app_name", "AUREX Phone 0.5.0") }
+        getByName("debug") { applicationIdSuffix = ".phonepreview.v051"; resValue("string", "app_name", "AUREX Phone 0.5.1") }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

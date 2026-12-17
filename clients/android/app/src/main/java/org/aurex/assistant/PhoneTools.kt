@@ -27,7 +27,7 @@ class ReminderJob : JobService() {
         val alert = Notification.Builder(this,CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setContentTitle("AUREX reminder")
-            .setContentText("Open On this phone and type reminders to read it.")
+            .setContentText("Private reminder due.")
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setContentIntent(tap).setAutoCancel(true).build()
         if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
@@ -49,16 +49,16 @@ class PhoneTools(private val host: Activity) {
 
     private fun schedule(q:String):String {
         val delay = PocketAgent.delay(q)
-        if(delay==0L) return "Try “Remind me in 20 minutes to call home”. Maximum 7 days."
-        val id = ids.firstOrNull { !prefs.contains("note$it") } ?: return "Remove an old reminder first."
+        if(delay==0L) return "Invalid reminder. Maximum 7 days."
+        val id = ids.firstOrNull { !prefs.contains("note$it") } ?: return "Reminder limit reached."
         val manager = host.notifications()
         manager.createNotificationChannel(NotificationChannel(CHANNEL,"Local reminders",NotificationManager.IMPORTANCE_DEFAULT))
         if(Build.VERSION.SDK_INT>=33 && host.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) {
             host.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),731)
-            return "Allow notifications, then submit this reminder again. Nothing scheduled yet."
+            return "Notification permission required. Reminder unscheduled."
         }
         if(!manager.areNotificationsEnabled() || manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE)
-            return "Enable reminder notifications in Android settings and try again."
+            return "Reminder notifications disabled."
         val due = System.currentTimeMillis()+delay
         val job = JobInfo.Builder(id,ComponentName(host,ReminderJob::class.java))
             .setMinimumLatency(delay).setOverrideDeadline(delay+60000L).setPersisted(true).build()
@@ -67,7 +67,7 @@ class PhoneTools(private val host: Activity) {
             prefs.edit().remove("note$id").remove("due$id").apply()
             return "Android could not schedule this reminder."
         }
-        return "Reminder #$id set for ${stamp(due)}. Android may delay delivery. Type reminders to review."
+        return "Reminder #$id set for ${stamp(due)}. Android may delay delivery."
     }
     private fun launch(action:String):String = try {
         host.startActivity(Intent(action))
@@ -85,25 +85,7 @@ class PhoneTools(private val host: Activity) {
         Automation.command(host,q) { action -> command(action) }?.let { return it }
         val key = q.lowercase()
         return when {
-            key=="help" -> """Try these commands
-Type automation help for shortcuts and power rules.
-remember My favourite colour is blue
-notes  ·  forget note 1
-calculate 15 * 6
-battery  ·  time
-remind me in 10 minutes to call home
-reminders  ·  cancel reminder 7101
-open camera  ·  open dialer
-open wifi  ·  open bluetooth  ·  open sound
-open maps · open calendar · open email
-open calculator · open display · open battery
-volume up · volume down · timer 10 minutes
-test agent
-every 60 minutes briefing
-every 120 minutes ask Suggest a stretch
-routines · stop routine 8101
-Routines save their prompt and latest result on this phone. Timing depends on Android.
-Notes and reminders stay on this phone after locking. The model cannot read them."""
+            key=="help" -> "Notes · Reminders · Routines · Automation · Phone"
             key=="routines" || key.startsWith("every ") || key.startsWith("stop routine ") -> Routines.command(host,q)
             key=="volume up" || key=="volume down" -> {
                 val audio=host.getSystemService(android.media.AudioManager::class.java)
@@ -114,12 +96,12 @@ Notes and reminders stay on this phone after locking. The model cannot read them
             }
             key.startsWith("timer ") -> {
                 val mins=key.removePrefix("timer ").removeSuffix(" minutes").removeSuffix(" minute").toIntOrNull()
-                if(mins==null || mins !in 1..1440) return "Try timer 10 minutes"
+                if(mins==null || mins !in 1..1440) return "Invalid timer duration."
                 try {
                     host.startActivity(Intent(android.provider.AlarmClock.ACTION_SET_TIMER)
                         .putExtra(android.provider.AlarmClock.EXTRA_LENGTH,mins*60)
                         .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI,false))
-                    "Check the timer in Clock."
+                    "Timer opened."
                 }catch (_:RuntimeException){ "Timer unavailable." }
             }
             key=="open display" -> launch(Settings.ACTION_DISPLAY_SETTINGS)
@@ -136,13 +118,13 @@ Notes and reminders stay on this phone after locking. The model cannot read them
                 when {
                     key=="notes" -> (0 until list.length()).joinToString("\n") { "${it+1}. ${list.getString(it)}" }.ifEmpty { "No saved notes." }
                     key.startsWith("remember ") -> {
-                        if(list.length()>=30) return "30 notes saved. Forget a note first."
+                        if(list.length()>=30) return "Note limit reached."
                         prefs.edit().putString("notes",list.put(q.substringAfter(' ').trim()).toString()).apply()
-                        "Saved on this phone. Type notes to review."
+                        "Saved on this phone."
                     }
                     else -> {
                         val n=key.substringAfterLast(' ').toIntOrNull()
-                        if(n==null || n !in 1..list.length()) return "Type notes to find the note number."
+                        if(n==null || n !in 1..list.length()) return "Unknown note."
                         list.remove(n-1)
                         prefs.edit().putString("notes",list.toString()).apply()
                         "Note removed."
@@ -155,7 +137,7 @@ Notes and reminders stay on this phone after locking. The model cannot read them
                 .ifEmpty { "No reminders." }
             key.startsWith("cancel reminder ") -> {
                 val id=key.substringAfterLast(' ').removePrefix("#").toIntOrNull()
-                if(id==null || id !in ids || !prefs.contains("note$id")) return "Type reminders to find the number."
+                if(id==null || id !in ids || !prefs.contains("note$id")) return "Unknown reminder."
                 host.jobs().cancel(id)
                 host.notifications().cancel(id)
                 prefs.edit().remove("note$id").remove("due$id").apply()

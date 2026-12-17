@@ -26,7 +26,7 @@ final class PocketAgent {
     }
     static String calc(String input) {
         Matcher m = MATH.matcher(input.trim());
-        if (!m.matches()) return "Try calculate 125 * 4";
+        if (!m.matches()) return "Invalid expression.";
         BigDecimal a = new BigDecimal(m.group(1)), b = new BigDecimal(m.group(3));
         BigDecimal value;
         switch (m.group(2)) {
@@ -54,9 +54,9 @@ final class PocketAgent {
             case "battery": observation = battery; break;
             case "calculator":
                 Matcher input = INPUT.matcher(response);
-                if (!input.find()) return "Try calculate 125 * 4";
+                if (!input.find()) return "Invalid expression.";
                 observation = calc(input.group(1)); break;
-            default: return "That tool is unavailable. Type help for phone commands.";
+            default: return "That tool is unavailable.";
         }
         String followup = model.apply("Question: " + question + "\nVerified " + name +
             " result: " + observation + "\nReply briefly using FINAL_ANSWER:").trim();

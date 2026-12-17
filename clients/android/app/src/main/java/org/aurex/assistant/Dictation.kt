@@ -18,12 +18,12 @@ class Dictation(private val host:Activity,private val field:EditText,private val
     fun start(){
         cancel()
         if(Build.VERSION.SDK_INT<31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(host)){
-            status.text="Offline speech unavailable. Use the keyboard."
+            status.text="Offline speech unavailable."
             return
         }
         if(host.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
             host.requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),733)
-            status.text="Allow microphone access, then tap Speak again."
+            status.text="Microphone permission required."
             return
         }
         try {
@@ -40,14 +40,14 @@ class Dictation(private val host:Activity,private val field:EditText,private val
                 override fun onError(error:Int){
                     if(active!==rec)return
                     cancel()
-                    status.text="Speech unavailable. Check the offline language pack."
+                    status.text="Offline speech unavailable."
                 }
                 override fun onResults(results:Bundle?){
                     if(active!==rec)return
                     val text=results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                     cancel()
                     if(!text.isNullOrBlank())field.setText(text)
-                    status.text="Review the text before running it."
+                    status.text="Voice input ready."
                 }
             })
             rec.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
