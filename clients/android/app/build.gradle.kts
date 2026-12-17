@@ -9,11 +9,11 @@ android {
         applicationId = "org.aurex.assistant"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.3.1"
+        versionCode = 5
+        versionName = "0.3.2"
     }
     buildTypes {
-        getByName("debug") { applicationIdSuffix = ".preview" }
+        getByName("debug") { applicationIdSuffix = ".phonepreview"; resValue("string", "app_name", "AUREX Phone") }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -29,3 +29,7 @@ val workspaceAssets = tasks.register<Sync>("workspaceAssets") {
 }
 android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/workspaceAssets"))
 tasks.named("preBuild").configure { dependsOn(workspaceAssets) }
+
+dependencies {
+    implementation("com.google.mediapipe:tasks-genai:0.10.24")
+}
