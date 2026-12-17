@@ -19,33 +19,43 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Prepare Android test
         working-directory: clients/android
         run: gradle --no-daemon assembleDebug assembleDebugAndroidTest
       - name: Boot temporary device
         run: |
-          sudo chmod 666 /dev/kvm
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$PATH"
+          sudo chown "$USER" /dev/kvm
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           sdkmanager 'system-images;android-35;google_apis;x86_64' emulator
           echo no | avdmanager create avd -n agent -k 'system-images;android-35;google_apis;x86_64'
           emulator -avd agent -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > /tmp/boot.log 2>&1 &
-          timeout 200 adb wait-for-device
+          timeout 200 adb wait-for-device || { tail /tmp/boot.log; exit 1; }
           timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
           adb install clients/android/app/build/outputs/apk/debug/app-debug.apk
           adb install clients/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           pkg=org.aurex.assistant.phonepreview.v040
           adb shell am instrument -w -e class org.aurex.assistant.DeviceTest#bridge "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/check
           grep 'OK (1 test)' /tmp/check
+      - name: Test persisted briefing
+        run: |
+          pkg=org.aurex.assistant.phonepreview.v040
           adb shell cmd jobscheduler run -f "$pkg" 8101
           sleep 4
           adb shell run-as "$pkg" cat shared_prefs/routines.xml | grep last8101
       - name: Verify model and run without network
+        if: always()
         run: |
           pkg=org.aurex.assistant.phonepreview.v040
           curl -fLsS --retry 2 --max-time 200 'https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/main/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task' -o /tmp/qwen.task
           echo 'e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2  /tmp/qwen.task' | sha256sum -c
           adb shell run-as "$pkg" mkdir -p no_backup
-          adb exec-in run-as "$pkg" sh -c "'cat > no_backup/qwen-05b-q8.task'" < /tmp/qwen.task
+          adb push /tmp/qwen.task /data/local/tmp/qwen.task
+          adb shell "cat /data/local/tmp/qwen.task | run-as $pkg sh -c 'cat > no_backup/qwen-05b-q8.task'"
+          adb shell run-as "$pkg" sha256sum no_backup/qwen-05b-q8.task
           adb shell svc wifi disable
           adb shell svc data disable
           adb shell am instrument -w -e class org.aurex.assistant.DeviceTest#offline "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/answer
