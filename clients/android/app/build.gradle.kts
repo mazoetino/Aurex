@@ -1,19 +1,22 @@
 plugins {
+    id("com.chaquo.python") version "16.1.0"
     id("com.android.application") version "8.7.3"
     id("org.jetbrains.kotlin.android") version "2.0.21"
 }
+chaquopy { defaultConfig { version = "3.12" } }
 android {
     namespace = "org.aurex.assistant"
     compileSdk = 35
     defaultConfig {
         applicationId = "org.aurex.assistant"
         minSdk = 26
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.3.5"
+        versionCode = 9
+        versionName = "0.4.0"
     }
     buildTypes {
-        getByName("debug") { applicationIdSuffix = ".phonepreview.v035"; resValue("string", "app_name", "AUREX Phone 0.3.5") }
+        getByName("debug") { applicationIdSuffix = ".phonepreview.v040"; resValue("string", "app_name", "AUREX Phone 0.4.0") }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

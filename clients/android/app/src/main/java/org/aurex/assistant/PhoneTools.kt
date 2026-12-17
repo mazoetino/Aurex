@@ -75,6 +75,11 @@ class PhoneTools(private val host: Activity) {
     } catch (_:ActivityNotFoundException) { "No compatible app installed." }
       catch (_:SecurityException) { "Android blocked this shortcut." }
 
+    private fun launchCategory(category:String):String = try {
+        host.startActivity(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN,category))
+        "Opened"
+    } catch (_:RuntimeException) { "No compatible app available." }
+
     // Only direct input from the unlocked panel reaches this dispatcher.
     fun command(q:String):String? {
         val key = q.lowercase()
@@ -88,7 +93,39 @@ remind me in 10 minutes to call home
 reminders  ·  cancel reminder 7101
 open camera  ·  open dialer
 open wifi  ·  open bluetooth  ·  open sound
+open maps · open calendar · open email
+open calculator · open display · open battery
+volume up · volume down · timer 10 minutes
+test agent
+every 60 minutes briefing
+every 120 minutes ask Suggest a stretch
+routines · stop routine 8101
+Routines save their prompt and latest result on this phone. Timing depends on Android.
 Notes and reminders stay on this phone after locking. The model cannot read them."""
+            key=="routines" || key.startsWith("every ") || key.startsWith("stop routine ") -> Routines.command(host,q)
+            key=="volume up" || key=="volume down" -> {
+                val audio=host.getSystemService(android.media.AudioManager::class.java)
+                try {
+                    audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,if(key=="volume up") 1 else -1,android.media.AudioManager.FLAG_SHOW_UI)
+                    "Media volume ${audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)}"
+                } catch (_:SecurityException) { "Android blocked volume adjustment." }
+            }
+            key.startsWith("timer ") -> {
+                val mins=key.removePrefix("timer ").removeSuffix(" minutes").removeSuffix(" minute").toIntOrNull()
+                if(mins==null || mins !in 1..1440) return "Try timer 10 minutes"
+                try {
+                    host.startActivity(Intent(android.provider.AlarmClock.ACTION_SET_TIMER)
+                        .putExtra(android.provider.AlarmClock.EXTRA_LENGTH,mins*60)
+                        .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI,false))
+                    "Check the timer in Clock."
+                }catch (_:RuntimeException){ "Timer unavailable." }
+            }
+            key=="open display" -> launch(Settings.ACTION_DISPLAY_SETTINGS)
+            key=="open battery" -> launch(Settings.ACTION_BATTERY_SAVER_SETTINGS)
+            key=="open calculator" -> launchCategory(Intent.CATEGORY_APP_CALCULATOR)
+            key=="open calendar" -> launchCategory(Intent.CATEGORY_APP_CALENDAR)
+            key=="open maps" -> launchCategory(Intent.CATEGORY_APP_MAPS)
+            key=="open email" -> launchCategory(Intent.CATEGORY_APP_EMAIL)
             key=="time" -> time()
             key=="battery" -> battery()
             key.startsWith("calculate ") -> PocketAgent.calc(q.substringAfter(' '))

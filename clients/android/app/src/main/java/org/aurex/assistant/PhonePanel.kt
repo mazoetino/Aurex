@@ -12,7 +12,7 @@ import javax.net.ssl.HttpsURLConnection
 
 class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host) {
     private companion object {
-        val worker = Executors.newSingleThreadExecutor()
+        val worker = LocalAgent.worker
         const val URL_MODEL = "https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/main/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task"
         const val HASH = "e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2"
     }
@@ -70,7 +70,7 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
                 setOnClickListener { lock() }
             })
             addView(TextView(host).apply {
-                text="Qwen 2.5 · 0.5B  /  One question at a time. Check important answers."
+                text="OpenJarvis · Qwen 2.5 0.5B  /  Type help for routines. Check important answers."
                 gravity=android.view.Gravity.CENTER
             })
             addView(meter)
@@ -87,7 +87,7 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
             if (busy) return@setOnClickListener
             val q = prompt.text.toString().trim()
             val answer = tools.command(q.ifBlank { "help" })
-            if (answer != null || !model.isFile) {
+            if (answer != null || (!model.isFile && !q.equals("test agent",true))) {
                 reply.text = answer ?: "Download the model below for chat. Type help for built-in commands."
                 reply.visibility = View.VISIBLE
                 if (answer != null && !answer.startsWith("Allow notifications")) prompt.text.clear()
@@ -157,7 +157,7 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
 
     private fun runTask() {
         if (busy) return
-        val downloading = !model.isFile
+        val downloading = !model.isFile && !prompt.text.toString().trim().equals("test agent",true)
         val question = prompt.text.toString().trim()
         if (!downloading && (question.isBlank() || question.toByteArray().size > 320)) {
             status.text = "Enter a short question (up to 320 UTF-8 bytes)."
@@ -190,16 +190,7 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
                     }
                     "Model verified. Try asking a question in airplane mode."
                 } else {
-                    val options = LlmInference.LlmInferenceOptions.builder()
-                        .setModelPath(model.absolutePath)
-                        .setPreferredBackend(LlmInference.Backend.CPU)
-                        .setMaxTokens(512).build()
-                    val engine = LlmInference.createFromOptions(host.applicationContext, options)
-                    try {
-                        PocketAgent.answer(question, tools.time(), tools.battery()) { input ->
-                            engine.generateResponse(input)
-                        }.ifBlank { "Try a shorter question." }
-                    } finally { engine.close() }
+                    LocalAgent.run(host.applicationContext, question)
                 }
             } catch (_: ModelTransfer.Paused) {
                 "Paused. Your progress is saved on this phone."
