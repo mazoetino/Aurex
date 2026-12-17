@@ -13,7 +13,7 @@ android {
         versionName = "0.3.3"
     }
     buildTypes {
-        getByName("debug") { applicationIdSuffix = ".phonepreview"; resValue("string", "app_name", "AUREX Phone") }
+        getByName("debug") { applicationIdSuffix = ".phonepreview.v033"; resValue("string", "app_name", "AUREX Phone 0.3.3") }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
