@@ -20,3 +20,19 @@ Close the old private terminal first. Use the same Windows user to keep access t
 Use /compare What is six times seven? and review the exact question before confirming. Only the question is sent to the hosted AUREX chat endpoint and its providers. Never submit sensitive information. Qwen answers separately and compares excerpts locally. Responses do not execute tools or create notes. After independent verification, enter /note followed by a correction in your own words. /notes lists numbered notes, /forget NUMBER requires confirmation. /disconnect stops further requests. Exit and revoke the companion session to invalidate the token. No direct ChatGPT session access or model weight training is provided.
 
 Low-memory profile uses 512 context tokens, 96 generated tokens, two threads and a 300-second timeout. Up to three relevant note excerpts and a short prior exchange provide context.
+
+## OpenJarvis preview on Windows
+
+Install [OpenJarvis](https://github.com/open-jarvis/OpenJarvis#installation) with its server dependencies. Check that `jarvis.exe serve --help`, Node 22+ and Ollama are available in a fresh Windows PowerShell session. Use a clean OpenJarvis profile with default local Ollama settings, no connected accounts, scheduled jobs or cloud providers. Exit the Ollama tray app and any existing local servers first.
+
+From the repository root run:
+
+```powershell
+powershell.exe -NoProfile -File .\tools\private\Start-Private.ps1 -OpenJarvis
+```
+
+The launcher starts Ollama on loopback port 11434, downloads qwen2.5:0.5b if needed, and launches OpenJarvis on loopback port 8765 with a per-run key and the simple agent. It checks /v1/models before opening chat. Ask a harmless question such as "What is 6 times 7?" and check for 42. Enter /exit and verify both ports close. If startup fails, check available RAM and the server console. On 4 GB systems close other apps first.
+
+This mode sends one typed question per request with a 96-token reply budget. It does not load the AUREX note key, run voice commands or accept -Bridge. OpenJarvis has its own configuration and may store traces, add context or run services. Use test data and disconnect after setup for offline testing. Do not expose these ports. The client has no hosted fallback.
+
+Run `node --test tools/private/openjarvis.test.mjs` for local HTTP contract tests. These do not require an installed model.
