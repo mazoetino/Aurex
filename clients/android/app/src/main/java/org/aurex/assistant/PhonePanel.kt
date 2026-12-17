@@ -158,7 +158,8 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
                 "Low memory. Close other apps and try again."
             } catch (_: SecurityException) {
                 "Model verification failed. Retry on a trusted network."
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
+                android.util.Log.i("AurexProbe","Failure ${failure.javaClass.simpleName}")
                 if (downloading) "Download interrupted. Check Wi-Fi and free space, then retry."
                 else "Local generation failed. Close other apps and try a shorter question."
             }

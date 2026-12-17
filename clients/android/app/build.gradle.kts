@@ -6,14 +6,14 @@ android {
     namespace = "org.aurex.assistant"
     compileSdk = 35
     defaultConfig {
-        applicationId = "org.aurex.assistant"
+        applicationId = "org.aurex.assistant.lab"
         minSdk = 26
         targetSdk = 35
         versionCode = 6
         versionName = "0.3.3"
     }
     buildTypes {
-        getByName("debug") { applicationIdSuffix = ".phonepreview"; resValue("string", "app_name", "AUREX Phone") }
+        getByName("debug") { applicationIdSuffix = ".phonepreview"; resValue("string", "app_name", "AUREX Lab") }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
