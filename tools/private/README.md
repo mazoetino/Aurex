@@ -36,3 +36,19 @@ The launcher starts Ollama on loopback port 11434, downloads qwen2.5:0.5b if nee
 This mode sends one typed question per request with a 96-token reply budget. It does not load the AUREX note key, run voice commands or accept -Bridge. OpenJarvis has its own configuration and may store traces, add context or run services. Use test data and disconnect after setup for offline testing. Do not expose these ports. The client has no hosted fallback.
 
 Run `node --test tools/private/openjarvis.test.mjs` for local HTTP contract tests. These do not require an installed model.
+
+## Offline learning on small PCs
+
+Close any running private session. Extract the package into a fresh folder and keep your existing Windows profile. Double-click Memory-Only.cmd to skip Ollama entirely. Start-AUREX.cmd also enables Qwen. Both launchers respect Windows script policy. Do not run more than one private session. Keep the old application folder until the upgrade works.
+
+- /teach name = Tino
+- /teach 7d project = Compare supplier delivery costs
+- /recall project
+- /lessons
+- /unlearn project
+
+Lesson topics are case-insensitive. A new lesson defaults to 30 days. Choose 1–365 days. Repeating an identical value keeps its expiry. Replacing a lesson requires confirmation. Expired lessons are filtered and purged on startup or the next command. Ordinary /note entries do not expire. The assistant uses the device clock for greetings. Type hello or who am I? after teaching your name.
+
+Explicit recall, greetings, calculator and saved notes work without inference. General reasoning needs Qwen. Relevant lessons and notes can inform local replies. Only /compare can ask the hosted provider, in Bridge mode with your approval. This feature uses retrieval, not model training. No lessons are imported from the web workspace or OpenJarvis. Never save secrets.
+
+The extra lessons.aes file uses authenticated encryption under the Windows profile key. Preserve memory.key, memory.aes and lessons.aes with your Windows profile. Losing access to that profile can prevent recovery. If memory fails to open, leave all files in place. The launcher refuses to replace a missing key when encrypted data exists.

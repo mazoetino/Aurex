@@ -14,6 +14,22 @@ jobs:
         run: |
           $null = [scriptblock]::Create((Get-Content -Raw tools/private/Start-Private.ps1))
           & .\tools\private\Speech.ps1 -Mode test
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify local-only launcher with Windows user encryption
+        shell: powershell
+        run: |
+          npm ci
+          if ($LASTEXITCODE) { throw 'Dependency setup failed' }
+          & .\node_modules\.bin\esbuild.cmd tools/private/assistant.ts --platform=node --format=esm --bundle --outfile=tools/private/private.mjs
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'private-fixture'
+          foreach ($attempt in 1,2) {
+            $result = '/exit' | powershell.exe -NoProfile -File .\tools\private\Start-Private.ps1 -MemoryOnly
+            if ($LASTEXITCODE -or !($result -match 'Memory only')) { throw 'Memory-only startup failed' }
+          }
+          if (!(Test-Path "$env:LOCALAPPDATA\AurexPrivate\memory.key")) { throw 'Profile key missing' }
   private:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -26,8 +42,10 @@ jobs:
           npm ci
           mkdir -p dist/private
           node_modules/.bin/esbuild tools/private/assistant.ts --platform=node --format=esm --bundle --outfile=dist/private/private.mjs
-          cp tools/private/{README.md,Start-Private.ps1,Speech.ps1} dist/private/
+          cp tools/private/{README.md,Start-Private.ps1,Speech.ps1,openjarvis.mjs} dist/private/
           node --check dist/private/private.mjs
+          node --test tools/private/memory-only.test.mjs
+          cp tools/private/*.cmd dist/private/
       - shell: pwsh
         run: |
           $null = [scriptblock]::Create((Get-Content -Raw dist/private/Start-Private.ps1))

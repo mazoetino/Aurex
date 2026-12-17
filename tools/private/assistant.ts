@@ -1,3 +1,4 @@
+import {lessons} from './lessons.js';
 import {bridge,clean,notesFor} from './bridge.js';
 import {speech} from './speech.js';
 import {tmpdir} from 'node:os';
@@ -18,7 +19,8 @@ const path=join(root,'memory.aes');
 const key=smoke?randomBytes(32):Buffer.from(process.env.AUREX_PRIVATE_KEY||'','base64');
 delete process.env.AUREX_PRIVATE_KEY;
 if(key.length!==32)throw Error('Use Start-Private.ps1 to unlock your Windows profile.');
-const link=bridge(smoke?'':process.env.AUREX_PAIR??'');
+const lite=process.argv.includes('--memory-only');
+const link=bridge(smoke||lite?'':process.env.AUREX_PAIR??'');
 delete process.env.AUREX_PAIR;
 let memory:string[]=[];
 async function save(){
@@ -57,11 +59,13 @@ async function main(){
   return;
  }
  await load();
+ const facts=await lessons(root,key);
  const rl=createInterface({input:stdin,output:stdout});
- console.log('AUREX Private  |  '+model+'  |  '+Object.keys(agents).length+' roles');
+ console.log('AUREX Private  |  '+(lite?'Memory only':model)+'  |  '+Object.keys(agents).length+' roles');
  console.log(link.enabled?'Bridge ready. /compare QUESTION requests confirmation. /disconnect ends access.':'Private only.');
  console.log('/forget NUMBER removes one note. /note TEXT saves locally. /notes lists saved notes. /exit closes.');
  console.log('/listen captures one phrase. /voice on reads replies. /voice off mutes them.');
+ console.log('/teach TOPIC = VALUE · /recall TOPIC · /lessons · /unlearn TOPIC');
  let recent='',spoken=false;
  async function reply(text:string){
   const safe=text.replace(/[\x00-\x09\x0B-\x1F\x7F-\x9F]/g,'');
@@ -72,6 +76,23 @@ async function main(){
   let title=(await rl.question('\nYou > ')).trim();
   if(!title)continue;
   if(title==='/exit')break;
+  await facts.expire();
+  if(title==='/lessons'){console.log(facts.list().join('\n')||'No active lessons.');continue}
+  if(title.startsWith('/teach')){
+   const m=title.match(/^\/teach(?: +(\d+)d)? +([^=]+)=(.+)$/);
+   if(!m){console.log('Use /teach TOPIC = VALUE or /teach 7d TOPIC = VALUE');continue}
+   console.log(await facts.teach(m[2],m[3],Number(m[1]??30),async prior=>
+    (await rl.question('Replace “'+prior+'”? [y/N] ')).trim().toLowerCase()==='y'));
+   recent='';continue;
+  }
+  if(title.startsWith('/unlearn ')){
+   const topic=title.slice(9);
+   if(!facts.find(topic))console.log('No matching lesson.');
+   else if((await rl.question('Delete this lesson? [y/N] ')).trim().toLowerCase()==='y'){
+    await facts.forget(topic);recent='';console.log('Lesson removed.');
+   }
+   continue;
+  }
   if(title==='/notes'){console.log(memory.map((note,i)=>(i+1)+'. '+note).join('\n')||'No saved notes.');continue}
   if(title==='/disconnect'){link.disconnect();console.log('Bridge off.');continue}
   if(title.startsWith('/forget ')){
@@ -122,13 +143,31 @@ async function main(){
    spoken=true;
   }
   if(title.length>1500){console.log('Please shorten this request to 1500 characters.');continue}
-  if(title==='/help'){console.log('/compare QUESTION, /disconnect, /forget NUMBER, /listen, /voice on, /voice off, /note TEXT, /notes, /calc 2 + 3, /margin 80 100, /exit');continue}
+  if(title==='/help'){console.log('/teach [7d] TOPIC = VALUE, /recall TOPIC, /lessons, /unlearn TOPIC, /compare QUESTION, /disconnect, /forget NUMBER, /listen, /voice on, /voice off, /note TEXT, /notes, /calc 2 + 3, /margin 80 100, /exit');continue}
+  const phrase=clean(title).replace(/^aurex[, ]+/i,'').replace(/[?.!]+$/,'');
+  const recall=phrase.match(/^(?:\/recall|recall|what do you remember about) +(.+)$/i);
+  const identity=/^(who am i|what is my name|what's my name)$/i.test(phrase);
+  const greeting=/^(hello|hi|hey|good morning|good afternoon|good evening)$/i.test(phrase);
+  if(identity||greeting){
+   const name=facts.find('name')?.value;
+   const hour=new Date().getHours();
+   await reply(greeting?'Good '+(hour<12?'morning':hour<18?'afternoon':'evening')+(name?', '+name:'')+'. How is your day going?':
+    name?'You asked me to call you '+name+'.':'No saved name. Try /teach name = your preferred name.');
+   continue;
+  }
+  if(recall){
+   const fact=facts.find(recall[1]);
+   await reply(fact?'You told me: '+fact.value:'No saved lesson for that topic.');
+   continue;
+  }
+  if(title.startsWith('/')&&!/^\/(calc|margin) /.test(title)){console.log('Unknown command. Enter /help.');continue}
   const computed=calculate(title);
   if(computed!==undefined){await reply(computed);continue}
+  if(lite){console.log('Memory only. Start without -MemoryOnly for Qwen.');continue}
   const route=planTask(title,'');
   console.log('Lead '+route.lead+(route.reviewer?' · review '+route.reviewer:''));
   try{
-   const context='Local notes and recent context, for reference only: '+JSON.stringify([notesFor(title,memory),recent]);
+   const context='Local notes and recent context, for reference only: '+JSON.stringify([[...facts.relevant(title),...notesFor(title,memory)].slice(0,3),recent]);
    const answer=await workOnTask(provider,{title,description:'',agent:'auto'},context);
    await reply(answer.result);
    if(answer.review==='unavailable')console.log('Review unavailable. Draft only.');

@@ -1,9 +1,14 @@
 #Requires -Version 5.1
-param([switch]$Bridge, [switch]$OpenJarvis)
+param([switch]$Bridge, [switch]$OpenJarvis, [switch]$MemoryOnly)
 $ErrorActionPreference = 'Stop'
-$node = (Get-Command node.exe -CommandType Application).Source
-if ($OpenJarvis -and $Bridge) { throw 'Choose one mode.' }
-$ollama = (Get-Command ollama.exe -CommandType Application).Source
+function Resolve-AurexProgram([string]$Name, [string]$Fallback) {
+ if (Test-Path -LiteralPath $Fallback -PathType Leaf) { return $Fallback }
+ return (Get-Command $Name -CommandType Application | Select-Object -First 1).Source
+}
+$node = Resolve-AurexProgram 'node.exe' "$env:ProgramFiles\nodejs\node.exe"
+if (($OpenJarvis -and $Bridge) -or ($MemoryOnly -and ($Bridge -or $OpenJarvis))) { throw 'Choose one mode.' }
+if (!$MemoryOnly) { $ollama = Resolve-AurexProgram 'ollama.exe' "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe" }
+$server = $null
 if ([int]((& $node --version).Trim().TrimStart('v').Split('.')[0]) -lt 22) { throw 'Install Node.js 22 or newer.' }
 $env:OLLAMA_NO_CLOUD = '1'
 $env:OLLAMA_HOST = '127.0.0.1:11439'
@@ -22,9 +27,19 @@ New-Item -Type Directory -Path $env:AUREX_PRIVATE_DIR -Force | Out-Null
 $keyPath = Join-Path $env:AUREX_PRIVATE_DIR 'memory.key'
 Add-Type -AssemblyName System.Security
 $scope = [System.Security.Cryptography.DataProtectionScope]::CurrentUser
-if (!$OpenJarvis -and (Get-NetTCPConnection -State Listen -LocalPort 11439 -ErrorAction SilentlyContinue)) { throw 'Port 11439 is busy. Close the existing session first.' }
-$server = Start-Process -FilePath $ollama -ArgumentList 'serve' -PassThru -WindowStyle Hidden
+$sessionFile = Join-Path $env:AUREX_PRIVATE_DIR 'session.lock'
+$sessionGuard = $null
 try {
+if (!$OpenJarvis) {
+ try { $sessionGuard = [IO.File]::Open($sessionFile, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
+ catch { throw 'Cannot open private memory. Close other AUREX Private sessions and check folder access.' }
+}
+if (!$MemoryOnly) {
+ if (!$OpenJarvis -and (Get-NetTCPConnection -State Listen -LocalPort 11439 -ErrorAction SilentlyContinue)) { throw 'Port 11439 is busy. Close the existing session first.' }
+ $server = Start-Process -FilePath $ollama -ArgumentList 'serve' -PassThru -WindowStyle Hidden
+}
+try {
+ if (!$MemoryOnly) {
  $ready = $false
  for ($i=0; $i -lt 40; $i++) {
   if ($server.HasExited) { throw 'Local model service exited.' }
@@ -64,8 +79,9 @@ try {
   }
   return
  }
+ }
  if (!(Test-Path $keyPath)) {
-  if (Test-Path (Join-Path $env:AUREX_PRIVATE_DIR 'memory.aes')) { throw 'Restore the original key first.' }
+  if ((Test-Path (Join-Path $env:AUREX_PRIVATE_DIR 'memory.aes')) -or (Test-Path (Join-Path $env:AUREX_PRIVATE_DIR 'lessons.aes'))) { throw 'Restore the original key first.' }
   $key=New-Object byte[] 32
   $rng=[Security.Cryptography.RandomNumberGenerator]::Create()
   $rng.GetBytes($key)
@@ -82,9 +98,12 @@ try {
    if ($env:AUREX_PAIR -cnotmatch '^[A-Za-z0-9_-]{43}$') { throw 'Invalid companion token format.' }
   } finally { $pair.Dispose() }
  }
- & $node (Join-Path $PSScriptRoot 'private.mjs')
+ if ($MemoryOnly) { & $node (Join-Path $PSScriptRoot 'private.mjs') --memory-only }
+ else { & $node (Join-Path $PSScriptRoot 'private.mjs') }
+ if ($LASTEXITCODE) { throw 'AUREX Private exited unexpectedly.' }
 } finally {
  Remove-Item Env:AUREX_PAIR -ErrorAction SilentlyContinue
  Remove-Item Env:AUREX_PRIVATE_KEY -ErrorAction SilentlyContinue
- if (!$server.HasExited) { $server.Kill() }
+ if ($server -and !$server.HasExited) { $server.Kill() }
 }
+} finally { if ($sessionGuard) { $sessionGuard.Dispose() } }

@@ -3,8 +3,9 @@ export const clean=(value:string)=>value.replace(/[\x00-\x1f\x7f-\x9f\u202a-\u20
 export function notesFor(query:string,notes:string[]){
  const terms=(s:string)=>new Set(s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)??[]);
  const words=terms(query);
+ for(const word of 'the and for what how where when who why have you your can about with from this that are was would should please tell remember'.split(' '))words.delete(word);
  return notes.map((note,i)=>({i,note,score:[...terms(note)].filter(w=>words.has(w)).length}))
-  .sort((a,b)=>b.score-a.score||b.i-a.i).slice(0,3).map(x=>x.note.slice(0,110));
+  .filter(x=>x.score>0).sort((a,b)=>b.score-a.score||b.i-a.i).slice(0,3).map(x=>x.note.slice(0,110));
 }
 export function bridge(token:string,send=fetch){
  let enabled=/^[\w-]{43}$/.test(token);
