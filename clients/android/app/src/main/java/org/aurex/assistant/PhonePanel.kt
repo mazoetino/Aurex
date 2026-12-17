@@ -17,6 +17,8 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
         const val HASH = "e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2"
     }
 
+    private val tools = PhoneTools(host)
+    private val submit = Button(host)
     private val model = File(host.noBackupFilesDir, "qwen-05b-q8.task")
     private val partial = File(host.noBackupFilesDir, "qwen-05b.part")
     private var epoch = 0
@@ -29,7 +31,7 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
     }
     private val status = TextView(host).apply { textSize = 16f }
     private val prompt = EditText(host).apply {
-        hint = "Ask AUREX…"
+        hint = "Type help for commands…"
         minLines = 2
         maxLines = 5
         inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
@@ -59,27 +61,39 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
             })
             status.gravity=android.view.Gravity.CENTER
             addView(status)
-            addView(meter)
             addView(prompt)
-            addView(go)
+            addView(submit)
             reply.accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE
             addView(reply)
             addView(Button(host).apply {
-                text="Lock and clear"
+                text="Lock and clear chat"
                 setOnClickListener { lock() }
             })
             addView(TextView(host).apply {
                 text="Qwen 2.5 · 0.5B  /  One question at a time. Check important answers."
                 gravity=android.view.Gravity.CENTER
             })
+            addView(meter)
+            addView(go)
             addView(remove)
-            polish(go)
+            polish(submit)
             orb.layoutParams.height=dp(80)
             reply.background=surface()
             reply.setPadding(dp(16),dp(14),dp(16),dp(14))
             reply.setTextColor(android.graphics.Color.WHITE)
             reply.visibility=View.GONE
         })
+        submit.setOnClickListener {
+            if (busy) return@setOnClickListener
+            val q = prompt.text.toString().trim()
+            val answer = tools.command(q.ifBlank { "help" })
+            if (answer != null || !model.isFile) {
+                reply.text = answer ?: "Download the model below for chat. Type help for built-in commands."
+                reply.visibility = View.VISIBLE
+                if (answer != null && !answer.startsWith("Allow notifications")) prompt.text.clear()
+                post { if (visibility == View.VISIBLE) smoothScrollTo(0, (reply.top - dp(88)).coerceAtLeast(0)) }
+            } else runTask()
+        }
         go.setOnClickListener {
             if (transferring) {
                 paused.set(true)
@@ -123,7 +137,9 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
         meter.progress = (partial.length() / 1000000).toInt()
         remove.isEnabled = !busy
         remove.visibility = if (ready || partial.exists()) View.VISIBLE else View.GONE
-        prompt.visibility = if (ready) View.VISIBLE else View.GONE
+        submit.text = if (ready) "Ask or run command" else "Run command"
+        submit.isEnabled = !busy
+        go.visibility = if (ready) View.GONE else View.VISIBLE
         go.text = when {
             transferring -> if (paused.get()) "Pausing…" else "Pause download"
             ready -> "Ask offline"
@@ -135,7 +151,7 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
             busy -> "Working…"
             ready -> "Ready for offline chat"
             partial.length() > 0 -> "${meter.progress} of about 547 MB saved. Resume over Wi-Fi."
-            else -> "Download once from Hugging Face. Use Wi-Fi and keep this screen open."
+            else -> "Commands work now. For chat, download Qwen from Hugging Face over Wi-Fi below."
         }
     }
 
@@ -180,7 +196,9 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
                         .setMaxTokens(512).build()
                     val engine = LlmInference.createFromOptions(host.applicationContext, options)
                     try {
-                        engine.generateResponse(question).trim().ifBlank { "Try a shorter question." }
+                        PocketAgent.answer(question, tools.time(), tools.battery()) { input ->
+                            engine.generateResponse(input)
+                        }.ifBlank { "Try a shorter question." }
                     } finally { engine.close() }
                 }
             } catch (_: ModelTransfer.Paused) {
