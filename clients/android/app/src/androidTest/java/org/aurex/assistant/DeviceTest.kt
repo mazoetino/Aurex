@@ -43,23 +43,59 @@ class DeviceTest {
                 check("run focus","MB free")
                 check("when charging open camera","only")
                 check("when charging media 30 then briefing","Saved")
+                check("when unplugged media 10 then battery","Saved")
+                check("when unplugged media 101","only")
+                check("save invalid as open camera then time","Invalid")
                 check("start monitor","Starting")
             }
             Thread.sleep(3000)
+            ui.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
             shell("dumpsys battery set ac 1")
-            Thread.sleep(65000)
+            val actionsPref=ctx.getSharedPreferences("sequences",0)
+            val monitor=ctx.getSharedPreferences("monitor",0)
+            Thread.sleep(5000)
+            val ac=actionsPref.getString("latest","").orEmpty()
+            assertTrue(ac,ac.contains("charging") && ac.contains("MB free"))
+            val before=monitor.getInt("count",0)
+            shell("dumpsys battery unplug")
+            Thread.sleep(70000)
+            val unplug=actionsPref.getString("latest","").orEmpty()
+            assertTrue(unplug,unplug.contains("unplugged") && unplug.contains("Media volume"))
+            assertTrue("Expected unplug and periodic check while activity stopped", monitor.getInt("count",0)>=before+2)
+            ui.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
             ui.onActivity { a ->
                 val t=PhoneTools(a)
                 val status=t.command("monitor status").orEmpty()
                 val actions=t.command("automations").orEmpty()
                 assertTrue(status,status.contains("Running") && status.contains("Observed 1 min") && status.contains("incomplete"))
-                assertTrue(actions,actions.contains("MB free") && actions.contains("latest"))
+                assertTrue(actions,actions.contains("unplugged") && actions.contains("latest"))
                 t.command("stop monitor")
-                t.command("clear charging")
+
                 t.command("delete shortcut focus")
             }
             Thread.sleep(1500)
             assertTrue(!WatchService.live)
+            shell("dumpsys battery set ac 1")
+            Thread.sleep(3000)
+            assertTrue("Rule ran after stop",unplug==actionsPref.getString("latest",""))
+            ui.onActivity { a ->
+                val t=PhoneTools(a)
+                t.command("clear charging")
+                t.command("clear unplugged")
+                // Synthetic time samples only. Never retain simulated state or report as elapsed time.
+                fun verdict(span:Long,gap:Long,restarts:Int,expect:String){
+                    monitor.edit().clear().putLong("start",0L).putLong("last",span)
+                        .putLong("gap",gap).putInt("restarts",restarts).apply()
+                    val status=t.command("monitor status").orEmpty()
+                    assertTrue(status,status.contains(expect))
+                }
+                try {
+                    verdict(86399999L,60000L,0,"incomplete")
+                    verdict(86400000L,60000L,0,"within tolerance")
+                    verdict(86400000L,120001L,0,"Interruptions")
+                    verdict(86400000L,60000L,1,"Interruptions")
+                } finally { monitor.edit().clear().apply() }
+            }
         } finally {
             shell("dumpsys battery reset")
             ui.close()
