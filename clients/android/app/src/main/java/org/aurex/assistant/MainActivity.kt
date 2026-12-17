@@ -30,15 +30,18 @@ class MainActivity : Activity() {
         ask.isClickable=false
         val file=File(noBackupFilesDir,"qwen-05b-q8.task")
         report("START ${android.os.Build.MODEL} SDK ${android.os.Build.VERSION.SDK_INT}")
+        var last = ""
         fun poll(){
             if(isDestroyed || isFinishing)return
             if(!ask.isEnabled) {
+                if(status.text.toString()!=last){last=status.text.toString();report(last)}
                 screen.postDelayed({ poll() },500)
                 return
             }
             if(!file.isFile) {
                 if(phase!=0) {
                     report("DOWNLOAD_FAILED ${result.text}")
+                    finish()
                     return
                 }
                 phase=1
@@ -57,6 +60,7 @@ class MainActivity : Activity() {
                 screen.open()
                 ask.isEnabled=false
                 status.text="Synthetic test complete"
+                finish()
                 return
             }
             screen.postDelayed({poll()},500)
