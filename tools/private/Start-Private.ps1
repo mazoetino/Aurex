@@ -1,11 +1,20 @@
 #Requires -Version 5.1
-param([switch]$Bridge)
+param([switch]$Bridge, [switch]$OpenJarvis)
 $ErrorActionPreference = 'Stop'
 $node = (Get-Command node.exe -CommandType Application).Source
+if ($OpenJarvis -and $Bridge) { throw 'Choose one mode.' }
 $ollama = (Get-Command ollama.exe -CommandType Application).Source
 if ([int]((& $node --version).Trim().TrimStart('v').Split('.')[0]) -lt 22) { throw 'Install Node.js 22 or newer.' }
 $env:OLLAMA_NO_CLOUD = '1'
 $env:OLLAMA_HOST = '127.0.0.1:11439'
+if ($OpenJarvis) {
+ $jarvis = (Get-Command jarvis.exe -CommandType Application | Select-Object -First 1).Source
+ $env:OLLAMA_HOST = '127.0.0.1:11434'
+
+ foreach ($port in 11434,8765) {
+  if (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue) { throw "Port $port busy. Exit Ollama and OpenJarvis first." }
+ }
+}
 $env:OLLAMA_NUM_PARALLEL = '1'
 $env:OLLAMA_MAX_LOADED_MODELS = '1'
 $env:AUREX_PRIVATE_DIR = Join-Path $env:LOCALAPPDATA 'AurexPrivate'
@@ -13,13 +22,13 @@ New-Item -Type Directory -Path $env:AUREX_PRIVATE_DIR -Force | Out-Null
 $keyPath = Join-Path $env:AUREX_PRIVATE_DIR 'memory.key'
 Add-Type -AssemblyName System.Security
 $scope = [System.Security.Cryptography.DataProtectionScope]::CurrentUser
-if (Get-NetTCPConnection -State Listen -LocalPort 11439 -ErrorAction SilentlyContinue) { throw 'Port 11439 is busy. Close the existing session first.' }
+if (!$OpenJarvis -and (Get-NetTCPConnection -State Listen -LocalPort 11439 -ErrorAction SilentlyContinue)) { throw 'Port 11439 is busy. Close the existing session first.' }
 $server = Start-Process -FilePath $ollama -ArgumentList 'serve' -PassThru -WindowStyle Hidden
 try {
  $ready = $false
  for ($i=0; $i -lt 40; $i++) {
   if ($server.HasExited) { throw 'Local model service exited.' }
-  try { $models=Invoke-RestMethod -Uri 'http://127.0.0.1:11439/api/tags' -TimeoutSec 2 -MaximumRedirection 0; $ready=$true; break }
+  try { $models=Invoke-RestMethod -Uri "http://$env:OLLAMA_HOST/api/tags" -TimeoutSec 2 -MaximumRedirection 0; $ready=$true; break }
   catch { Start-Sleep -Milliseconds 500 }
  }
  if (!$ready) { throw 'Local service failed to start.' }
@@ -27,6 +36,33 @@ try {
   Write-Host 'Downloading the local model once. No personal prompts are included.'
   & $ollama pull qwen2.5:0.5b
   if ($LASTEXITCODE) { throw 'Model download failed.' }
+ }
+ if ($OpenJarvis) {
+  $service = $null
+  $previous = $env:OPENJARVIS_API_KEY
+  try {
+   $env:OPENJARVIS_API_KEY = [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')
+   $service = Start-Process -FilePath $jarvis -ArgumentList 'serve --host 127.0.0.1 --port 8765 --engine ollama --model qwen2.5:0.5b --agent simple' -PassThru -NoNewWindow
+   $env:AUREX_JARVIS_SESSION = $env:OPENJARVIS_API_KEY
+   Remove-Item Env:OPENJARVIS_API_KEY
+   $ready = $false
+   for ($i=0; $i -lt 120; $i++) {
+    if ($service.HasExited -or $server.HasExited) { throw 'Local service exited.' }
+    try {
+     Invoke-RestMethod -Uri 'http://127.0.0.1:8765/v1/models' -Headers @{Authorization="Bearer $env:AUREX_JARVIS_SESSION"} -TimeoutSec 2 -MaximumRedirection 0 | Out-Null
+     $ready = $true
+     break
+    } catch { Start-Sleep -Milliseconds 500 }
+   }
+   if (!$ready) { throw 'OpenJarvis failed to start.' }
+   & $node (Join-Path $PSScriptRoot 'openjarvis.mjs')
+   if ($LASTEXITCODE) { throw 'OpenJarvis chat exited unexpectedly.' }
+  } finally {
+   Remove-Item Env:AUREX_JARVIS_SESSION -ErrorAction SilentlyContinue
+   $env:OPENJARVIS_API_KEY = $previous
+   if ($service -and !$service.HasExited) { & taskkill.exe /PID $service.Id /T /F | Out-Null }
+  }
+  return
  }
  if (!(Test-Path $keyPath)) {
   if (Test-Path (Join-Path $env:AUREX_PRIVATE_DIR 'memory.aes')) { throw 'Restore the original key first.' }
