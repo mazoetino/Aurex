@@ -102,7 +102,7 @@ class MainActivity : Activity() {
             isSaveEnabled=false
             box.addView(this)
         }
-        box.addView(TextView(this).apply { text="A U R E X"; textSize=28f })
+        box.addView(TextView(this).apply { text="AUREX  /  Companion"; textSize=24f; setTextColor(ice) })
         val host=field("Trusted AUREX HTTPS origin").apply { setText("https://aurex-assistant.onrender.com"); isFocusable=false }
         val token=field("One-hour companion token").apply {
             inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -177,51 +177,61 @@ class MainActivity : Activity() {
             v.setPadding(inset.systemWindowInsetLeft,inset.systemWindowInsetTop,inset.systemWindowInsetRight,inset.systemWindowInsetBottom)
             inset
         }
-        val unlock=Button(this).apply {
-            text="Open workspace"
-            isAllCaps=false
-            setTextColor(android.graphics.Color.rgb(6,9,20))
-            backgroundTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(145,237,248))
-        }
-        val alternate=Button(this).apply {
-            text="Companion mode"
-            isAllCaps=false
-            setOnClickListener { selected=Mode.COMPANION; unlock.performClick() }
-        }
+        root.background=android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0xff101d37.toInt(),0xff060914.toInt()))
+        val manager=getSystemService(android.app.KeyguardManager::class.java)
         val gate=LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL
             gravity=android.view.Gravity.CENTER
-            setPadding(64,48,64,48)
-            addView(TextView(this@MainActivity).apply {
-                text="A U R E X"
-                textSize=25f
-                setTextColor(android.graphics.Color.rgb(145,237,248))
-            })
-            addView(TextView(this@MainActivity).apply {
-                text="Welcome back."
-                textSize=32f
-                setPadding(0,48,0,16)
-            })
-            addView(TextView(this@MainActivity).apply {
-                text="Choose On this phone for offline chat. No PC or account required."
-                gravity=android.view.Gravity.CENTER
-                setTextColor(android.graphics.Color.rgb(160,175,200))
-                setPadding(0,0,0,48)
-            })
-            addView(Button(this@MainActivity).apply {
-                text="On this phone"
-                isAllCaps=false
-                setTextColor(android.graphics.Color.rgb(6,9,20))
-                backgroundTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(145,237,248))
-                setOnClickListener { selected=Mode.PHONE; unlock.performClick() }
-            },LinearLayout.LayoutParams(-1,-2))
-            addView(unlock,LinearLayout.LayoutParams(-1,-2))
-            addView(alternate,LinearLayout.LayoutParams(-1,-2))
-            addView(Button(this@MainActivity).apply {
-                text="OpenJarvis USB"
-                isAllCaps=false
-                setOnClickListener { selected=Mode.JARVIS; unlock.performClick() }
-            },LinearLayout.LayoutParams(-1,-2))
+        }
+        fun label(copy:String,size:Float)=TextView(this).apply {
+            text=copy
+            textSize=size
+            gravity=android.view.Gravity.CENTER
+            setTextColor(ice)
+            gate.addView(this)
+        }
+        label("A U R E X",17f)
+        val halo=Halo(this)
+        gate.addView(halo)
+        label("Welcome back.",28f).setTextColor(android.graphics.Color.WHITE)
+        label("Chat offline after one download. No account or PC needed.",16f)
+        val feedback=label("",15f).apply {
+            visibility=View.GONE
+            accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        val credential=CheckBox(this).apply {
+            text="Use PIN, pattern or password"
+            setTextColor(mist)
+            visibility=if(Build.VERSION.SDK_INT>=30)View.VISIBLE else View.GONE
+        }
+        lateinit var enter:(Mode)->Unit
+        fun option(title:String,mode:Mode)=Button(this).apply {
+            text=title
+            setOnClickListener { enter(mode) }
+            gate.addView(this)
+        }
+        val offline=option("On this phone",Mode.PHONE)
+        gate.addView(credential)
+        option("Online workspace",Mode.HOME)
+        val more=Button(this).apply { text="More connections  +" }
+        gate.addView(more)
+        val companionButton=option("Companion mode",Mode.COMPANION)
+        val usbButton=option("OpenJarvis USB",Mode.JARVIS)
+        fun expand(show:Boolean){
+            more.text=if(show)"Fewer connections  −" else "More connections  +"
+            companionButton.visibility=if(show)View.VISIBLE else View.GONE
+            usbButton.visibility=companionButton.visibility
+        }
+        more.setOnClickListener { expand(usbButton.visibility!=View.VISIBLE) }
+        gate.polish(offline)
+        halo.layoutParams.height=gate.dp(if(resources.configuration.screenHeightDp<650) 80 else 136)
+        fun problem(message:String){
+            feedback.text=message
+            feedback.visibility=View.VISIBLE
+            feedback.setTextColor(0xffffcd99.toInt())
+            feedback.post { feedback.requestRectangleOnScreen(android.graphics.Rect(0,0,feedback.width,feedback.height)) }
         }
         val nativePanel=ScrollView(this).apply { addView(box) }
         val gateScroll=ScrollView(this).apply { isFillViewport=true; addView(gate) }
@@ -259,19 +269,24 @@ class MainActivity : Activity() {
             phone.clearSession()
             jarvis.clearSession()
             nativePanel.visibility=View.GONE
+            expand(false)
+            feedback.visibility=View.GONE
+            gateScroll.scrollTo(0,0)
             gateScroll.visibility=View.VISIBLE
         }
-        unlock.setOnClickListener {
-            val mode=selected
-            selected=Mode.HOME
+        enter=attempt@{ mode ->
+            if(awaitingCredential || prompt!=null || unlocked)return@attempt
+            feedback.visibility=View.GONE
+            if(manager?.isDeviceSecure!=true){
+                problem("Set a PIN, pattern or password in Android Settings, then return here. A fingerprint is optional.")
+                return@attempt
+            }
             if(Build.VERSION.SDK_INT<30){
-                if(awaitingCredential)return@setOnClickListener
-                val manager=getSystemService(android.app.KeyguardManager::class.java)
                 @Suppress("DEPRECATION")
-                val intent=manager?.createConfirmDeviceCredentialIntent("Unlock AUREX","Verify your device screen lock")
+                val intent=manager.createConfirmDeviceCredentialIntent("Unlock AUREX","Verify your device screen lock")
                 if(intent==null){
-                    unlock.text="Set a device screen lock to use AUREX"
-                    return@setOnClickListener
+                    problem("Device verification unavailable. Check Android screen lock settings.")
+                    return@attempt
                 }
                 selected=mode
                 awaitingCredential=true
@@ -281,25 +296,40 @@ class MainActivity : Activity() {
                 }catch(e:RuntimeException){
                     awaitingCredential=false
                     selected=Mode.HOME
-                    unlock.text="Device authentication unavailable"
+                    problem("Device authentication unavailable. Try again.")
                 }
-            }else if(prompt==null){
+            }else{
                 val signal=CancellationSignal()
                 prompt=signal
-                BiometricPrompt.Builder(this)
-                    .setTitle("Unlock AUREX on this device")
-                    .setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL)
-                    .build().authenticate(signal,mainExecutor,object:BiometricPrompt.AuthenticationCallback(){
-                        override fun onAuthenticationSucceeded(result:BiometricPrompt.AuthenticationResult){
-                            if(prompt!==signal || signal.isCanceled)return
-                            prompt=null
-                            selected=mode
-                            showWorkspace()
-                        }
-                        override fun onAuthenticationError(errorCode:Int,errString:CharSequence){
-                            if(prompt===signal){prompt=null;unlock.text="Retry device unlock · "+errString}
-                        }
-                    })
+                val allowed=if(credential.isChecked) Authenticators.DEVICE_CREDENTIAL
+                    else Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL
+                try {
+                    BiometricPrompt.Builder(this)
+                        .setTitle("Unlock AUREX on this device")
+                        .setAllowedAuthenticators(allowed)
+                        .build().authenticate(signal,mainExecutor,object:BiometricPrompt.AuthenticationCallback(){
+                            override fun onAuthenticationSucceeded(result:BiometricPrompt.AuthenticationResult){
+                                if(prompt!==signal || signal.isCanceled || isDestroyed || isFinishing)return
+                                prompt=null
+                                selected=mode
+                                showWorkspace()
+                            }
+                            override fun onAuthenticationError(errorCode:Int,errString:CharSequence){
+                                if(prompt!==signal)return
+                                prompt=null
+                                if(errorCode==BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS ||
+                                   errorCode==BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE ||
+                                   errorCode==BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT){
+                                    credential.isChecked=true
+                                    problem("Use your screen lock instead. Tap your preferred mode again.")
+                                }else problem(errString.toString())
+                            }
+                        })
+                }catch(e:RuntimeException){
+                    prompt=null
+                    credential.isChecked=true
+                    problem("Verification unavailable. Try your screen lock again.")
+                }
             }
         }
         box.addView(Button(this).apply {
@@ -307,6 +337,7 @@ class MainActivity : Activity() {
             setOnClickListener { lockScreen() }
         })
         box.addView(result)
+        box.polish()
         lockScreen()
         setContentView(root)
     }

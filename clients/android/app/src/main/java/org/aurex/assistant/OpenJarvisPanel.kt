@@ -51,6 +51,7 @@ class OpenJarvisPanel(private val activity: Activity, lock: () -> Unit) : Scroll
                 setOnClickListener { lock() }
             })
             addView(answer)
+            polish(send)
         })
         send.setOnClickListener { submit() }
     }

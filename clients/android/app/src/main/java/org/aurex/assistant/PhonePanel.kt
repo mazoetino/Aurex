@@ -23,7 +23,10 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
     private var busy = false
     private val status = TextView(host).apply { textSize = 16f }
     private val prompt = EditText(host).apply {
-        hint = "Ask a short question"
+        hint = "Ask AUREX…"
+        minLines = 2
+        maxLines = 5
+        inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         isSaveEnabled = false
         importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
         filters = arrayOf(android.text.InputFilter.LengthFilter(240))
@@ -36,25 +39,39 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
         visibility = View.GONE
         addView(LinearLayout(host).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(48,72,48,72)
             addView(TextView(host).apply {
-                text = "AUREX  /  On this phone"
-                textSize = 24f
-                setTextColor(android.graphics.Color.rgb(145,237,248))
+                text="A U R E X     /     O F F L I N E"
+                textSize=15f
+                gravity=android.view.Gravity.CENTER
             })
+            val orb=Halo(host)
+            addView(orb)
             addView(TextView(host).apply {
-                text = "Qwen 2.5 · 0.5B\nOne question at a time. No account or PC. Check important answers."
-                setPadding(0,24,0,32)
+                text="How can I help?"
+                textSize=26f
+                gravity=android.view.Gravity.CENTER
             })
+            status.gravity=android.view.Gravity.CENTER
             addView(status)
             addView(prompt)
             addView(go)
+            reply.accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE
+            addView(reply)
             addView(Button(host).apply {
-                text = "Lock and clear"
+                text="Lock and clear"
                 setOnClickListener { lock() }
             })
-            addView(reply)
+            addView(TextView(host).apply {
+                text="Qwen 2.5 · 0.5B  /  One question at a time. Check important answers."
+                gravity=android.view.Gravity.CENTER
+            })
             addView(remove)
+            polish(go)
+            orb.layoutParams.height=dp(80)
+            reply.background=surface()
+            reply.setPadding(dp(16),dp(14),dp(16),dp(14))
+            reply.setTextColor(android.graphics.Color.WHITE)
+            reply.visibility=View.GONE
         })
         go.setOnClickListener { runTask() }
         remove.setOnClickListener {
@@ -64,7 +81,7 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
                     if (!busy && visibility == View.VISIBLE) {
                         model.delete()
                         partial.delete()
-                        reply.text = ""
+                        reply.text = ""; reply.visibility = View.GONE
                         refresh()
                     }
                 }.show()
@@ -73,6 +90,7 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
 
     fun open() {
         visibility = View.VISIBLE
+        scrollTo(0,0)
         refresh()
     }
 
@@ -80,12 +98,13 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
         epoch++
         visibility = View.GONE
         prompt.text.clear()
-        reply.text = ""
+        reply.text = ""; reply.visibility = View.GONE
         keepScreenOn = false
     }
 
     private fun refresh() {
         val ready = model.isFile
+        prompt.isEnabled = !busy
         go.isEnabled = !busy
         remove.isEnabled = !busy
         remove.visibility = if (ready || partial.exists()) View.VISIBLE else View.GONE
@@ -114,7 +133,7 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
         busy = true
         refresh()
         keepScreenOn = true
-        reply.text = ""
+        reply.text = ""; reply.visibility = View.GONE
         status.text = if (downloading) "Connecting…" else "Thinking on your phone…"
         worker.execute {
             val result = try {
@@ -148,7 +167,11 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
                 keepScreenOn = false
                 if (!host.isDestroyed) {
                     refresh()
-                    if (session == epoch) reply.text = result
+                    if (session == epoch) {
+                        reply.text = result
+                        reply.visibility = View.VISIBLE
+                        reply.post { if (session == epoch) smoothScrollTo(0, (reply.top - dp(88)).coerceAtLeast(0)) }
+                    }
                 }
             }
         }
