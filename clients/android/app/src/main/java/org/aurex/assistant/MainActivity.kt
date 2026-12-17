@@ -17,7 +17,9 @@ import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     private var web:Workspace?=null
-    private var companion=false
+    private enum class Mode { HOME, COMPANION, JARVIS }
+    private var selected=Mode.HOME
+    private lateinit var jarvis:OpenJarvisPanel
     private var pendingMedia:android.webkit.PermissionRequest?=null
     private var permissionInFlight=false
     private fun releaseWeb(){
@@ -73,7 +75,7 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode,resultCode,data)
         if(requestCode==431 && awaitingCredential){
             awaitingCredential=false
-            if(resultCode==RESULT_OK && !isFinishing && !isDestroyed)showWorkspace() else companion=false
+            if(resultCode==RESULT_OK && !isFinishing && !isDestroyed)showWorkspace() else selected=Mode.HOME
         }
     }
     private var prompt:CancellationSignal?=null
@@ -86,7 +88,7 @@ class MainActivity : Activity() {
     private var generation = 0
     private lateinit var speech:Speech
     override fun onPause(){speech.stop();super.onPause()}
-    override fun onDestroy(){releaseWeb();idle.removeCallbacks(expire);generation++;speech.close();super.onDestroy()}
+    override fun onDestroy(){jarvis.clearSession();releaseWeb();idle.removeCallbacks(expire);generation++;speech.close();super.onDestroy()}
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -183,7 +185,7 @@ class MainActivity : Activity() {
         val alternate=Button(this).apply {
             text="Companion mode"
             isAllCaps=false
-            setOnClickListener { companion=true; unlock.performClick() }
+            setOnClickListener { selected=Mode.COMPANION; unlock.performClick() }
         }
         val gate=LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL
@@ -207,14 +209,22 @@ class MainActivity : Activity() {
             })
             addView(unlock,LinearLayout.LayoutParams(-1,-2))
             addView(alternate,LinearLayout.LayoutParams(-1,-2))
+            addView(Button(this@MainActivity).apply {
+                text="OpenJarvis USB"
+                isAllCaps=false
+                setOnClickListener { selected=Mode.JARVIS; unlock.performClick() }
+            },LinearLayout.LayoutParams(-1,-2))
         }
         val nativePanel=ScrollView(this).apply { addView(box) }
         root.addView(gate)
         root.addView(nativePanel)
+        jarvis=OpenJarvisPanel(this) { lockScreen() }
+        root.addView(jarvis)
         showWorkspace={
             unlocked=true
             gate.visibility=View.GONE
-            if(companion)nativePanel.visibility=View.VISIBLE
+            if(selected==Mode.JARVIS)jarvis.visibility=View.VISIBLE
+            else if(selected==Mode.COMPANION)nativePanel.visibility=View.VISIBLE
             else {
                 val page=Workspace(this,::requestMedia,{if(pendingMedia===it)pendingMedia=null})
                 web=page
@@ -226,7 +236,7 @@ class MainActivity : Activity() {
         lockScreen={
             unlocked=false
             releaseWeb()
-            if(!awaitingCredential)companion=false
+            if(!awaitingCredential)selected=Mode.HOME
             armLock()
             speech.stop()
             generation++
@@ -234,12 +244,13 @@ class MainActivity : Activity() {
             message.text.clear()
             result.text=""
             host.setText("https://aurex-assistant.onrender.com")
+            jarvis.clearSession()
             nativePanel.visibility=View.GONE
             gate.visibility=View.VISIBLE
         }
         unlock.setOnClickListener {
-            val mode=companion
-            companion=false
+            val mode=selected
+            selected=Mode.HOME
             if(Build.VERSION.SDK_INT<30){
                 if(awaitingCredential)return@setOnClickListener
                 val manager=getSystemService(android.app.KeyguardManager::class.java)
@@ -249,14 +260,14 @@ class MainActivity : Activity() {
                     unlock.text="Set a device screen lock to use AUREX"
                     return@setOnClickListener
                 }
-                companion=mode
+                selected=mode
                 awaitingCredential=true
                 try{
                     @Suppress("DEPRECATION")
                     startActivityForResult(intent,431)
                 }catch(e:RuntimeException){
                     awaitingCredential=false
-                    companion=false
+                    selected=Mode.HOME
                     unlock.text="Device authentication unavailable"
                 }
             }else if(prompt==null){
@@ -269,7 +280,7 @@ class MainActivity : Activity() {
                         override fun onAuthenticationSucceeded(result:BiometricPrompt.AuthenticationResult){
                             if(prompt!==signal || signal.isCanceled)return
                             prompt=null
-                            companion=mode
+                            selected=mode
                             showWorkspace()
                         }
                         override fun onAuthenticationError(errorCode:Int,errString:CharSequence){
