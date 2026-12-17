@@ -250,7 +250,7 @@ with sync_playwright() as p:
   page.wait_for_selector('#liveState:has-text("mic on for")',timeout=30000)
   assert page.evaluate("spokenTexts.includes('I can calculate a margin, list your tasks or save a note.')")
   page.wait_for_selector('#liveState:text-is("Listening")',timeout=30000)
-  assert page.evaluate("spokenTexts.at(-1).startsWith('Try')")
+  assert page.evaluate("spokenTexts.at(-1)==='I can calculate a margin, list your tasks or save a note.'")
   sample=dict(topic='orchard',category='personal',content='Blue pears',provenance='assumption',days=1,consent=True)
   entry=memory('save',sample)['entry']
   def ref(entry):
