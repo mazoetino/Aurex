@@ -81,7 +81,7 @@ try {
  }
  }
  if (!(Test-Path $keyPath)) {
-  if ((Test-Path (Join-Path $env:AUREX_PRIVATE_DIR 'memory.aes')) -or (Test-Path (Join-Path $env:AUREX_PRIVATE_DIR 'lessons.aes'))) { throw 'Restore the original key first.' }
+  if ((Test-Path (Join-Path $env:AUREX_PRIVATE_DIR 'memory.aes')) -or (Test-Path (Join-Path $env:AUREX_PRIVATE_DIR 'lessons.aes')) -or (Test-Path (Join-Path $env:AUREX_PRIVATE_DIR 'owner-face.aes'))) { throw 'Restore the original key first.' }
   $key=New-Object byte[] 32
   $rng=[Security.Cryptography.RandomNumberGenerator]::Create()
   $rng.GetBytes($key)

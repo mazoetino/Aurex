@@ -52,3 +52,11 @@ Lesson topics are case-insensitive. A new lesson defaults to 30 days. Choose 1â€
 Explicit recall, greetings, calculator and saved notes work without inference. General reasoning needs Qwen. Relevant lessons and notes can inform local replies. Only /compare can ask the hosted provider, in Bridge mode with your approval. This feature uses retrieval, not model training. No lessons are imported from the web workspace or OpenJarvis. Never save secrets.
 
 The extra lessons.aes file uses authenticated encryption under the Windows profile key. Preserve memory.key, memory.aes and lessons.aes with your Windows profile. Losing access to that profile can prevent recovery. If memory fails to open, leave all files in place. The launcher refuses to replace a missing key when encrypted data exists.
+
+## Personal lessons and optional camera
+
+Place a private My-Lessons.json beside private.mjs. Its format is an array of [topic, value, days] rows. Use /import to preview the additions in your terminal and y to approve them. Only missing topics are added. The original file and ZIP remain readable outside the encrypted store. Protect them and remove unwanted copies. Do not publish your pack. The terminal scrollback may retain private text. The model weights never change.
+
+For local greeting checks, extract the Windows x64 camera artifact into camera beside private.mjs. Keep its _internal folder intact. Use /face enroll and consent before enabling the camera. Enroll only yourself, alone. With good lighting and an unobstructed face, press Space three times, turning slightly between samples. The camera preview remains visible. Escape cancels. Use /face check for two samples or /face forget to remove owner-face.aes. The template stays under the current profile encryption key until removed. Do not share the key or template.
+
+The detector and recognizer run locally. Only temporary feature vectors pass to the assistant. Frames are not saved. Similarity checks can fail, match an impostor or accept a photograph. This experimental feature has no liveness check. It is only a greeting and does not control access. Lock Windows when away. It cannot authenticate a login, unlock memory, grant access or approve any operation. No background camera use. No third-party identity lookup.

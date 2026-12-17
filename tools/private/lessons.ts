@@ -3,7 +3,7 @@ import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
 import {readFile,rename,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 
-type Fact={topic:string;value:string;updated:number;expires:number};
+type Fact={source?:"pack";topic:string;value:string;updated:number;expires:number};
 const normal=(s:string)=>clean(s).replace(/\s+/g,' ').toLowerCase();
 const aad=Buffer.from('AUREX-private-lessons-v1');
 export async function lessons(root:string,key:Buffer,clock=Date.now){
@@ -33,8 +33,25 @@ export async function lessons(root:string,key:Buffer,clock=Date.now){
  function find(topic:string){return rows.find(r=>r.topic===normal(topic)&&r.expires>clock())}
  return {
   expire,find,
-  list:()=>rows.filter(r=>r.expires>clock()).map(r=>r.topic+' = '+r.value+' (provided by you, expires '+new Date(r.expires).toISOString().slice(0,10)+')'),
+  list:()=>rows.filter(r=>r.expires>clock()).map(r=>r.topic+' = '+r.value+(r.source?' (reviewed pack, expires ':' (provided by you, expires ')+new Date(r.expires).toISOString().slice(0,10)+')'),
   relevant:(query:string)=>notesFor(query,rows.filter(r=>r.expires>clock()).map(r=>r.topic+': '+r.value)),
+  async importPack(input:unknown,approve:(lines:string[])=>Promise<boolean>){
+   if(!Array.isArray(input)||!input.length||input.length>100)throw Error('Invalid pack');
+   const updated=clock(),items:Fact[]=[];
+   for(const row of input){
+    if(!Array.isArray(row)||row.length!==3||typeof row[0]!=='string'||typeof row[1]!=='string')throw Error('Invalid lesson');
+    const topic=normal(row[0]),value=clean(row[1]),days=row[2];
+    if(!topic||topic.length>60||!value||value.length>240||!Number.isInteger(days)||days<1||days>365||
+      /password|passphrase|bearer |api[ _-]?key|private key|[\w-]{32,}/i.test(topic+' '+value)||
+      items.some(f=>f.topic===topic))throw Error('Invalid lesson');
+    if(!find(topic))items.push({topic,value,updated,expires:updated+days*86400000,source:'pack'});
+   }
+   if(!items.length)return 'All these topics already exist. Nothing changed.';
+   if(rows.length+items.length>100)return 'Not enough space. Nothing changed.';
+   if(!await approve(items.map(r=>r.topic+' = '+r.value+' ('+((r.expires-updated)/86400000)+' days)')))return 'Cancelled.';
+   await commit([...rows,...items]);
+   return 'Imported '+items.length+' encrypted lessons. Existing topics preserved.';
+  },
   async teach(topic:string,value:string,days:number,approve:(prior:string)=>Promise<boolean>){
    topic=normal(topic);value=clean(value);
    if(!topic||topic.length>60||!value||value.length>240||!Number.isInteger(days)||days<1||days>365)

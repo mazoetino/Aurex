@@ -37,3 +37,36 @@ test('private lessons survive restart, require correction consent and expire',as
  assert.equal(await db.forget('name'),true);
  assert.deepEqual((await open()).list(),[]);
 });
+
+import {face} from '../../../tools/private/camera.js';
+test('camera requires consent, rejects unknowns, does not replace an owner and forgets',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'face-'));
+ t.after(()=>rm(dir,{recursive:true,force:true}));
+ const key=randomBytes(32),yes=async()=>true;
+ const x=[1,...Array(127).fill(0)],y=[0,1,...Array(126).fill(0)];
+ const run=(cmd:string,samples:number[][])=>face(dir,key,cmd,yes,async()=>samples);
+ assert.equal(await face(dir,key,'enroll',async()=>false,async()=>{throw Error('unexpected camera')}),'cancel');
+ assert.equal(await run('enroll',[x,y,x]),'unknown');
+ assert.equal(await run('enroll',[x,x,x]),'enrolled');
+ assert.equal(await run('enroll',[y,y,y]),'exists');
+ assert.equal(await run('check',[x,x]),'match');
+ assert.equal(await run('check',[y,y]),'unknown');
+ assert.equal(await run('check',[]),'unknown');
+ await assert.rejects(face(dir,randomBytes(32),'check',yes,async()=>[x,x]));
+ assert.equal(await run('forget',[]),'removed');
+ assert.equal(await run('check',[x,x]),'missing');
+});
+test('pack import needs explicit review, keeps owner corrections and excludes credentials',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'pack-'));
+ t.after(()=>rm(dir,{recursive:true,force:true}));
+ const key=randomBytes(32),db=await lessons(dir,key),yes=async()=>true;
+ const pack=[['name','Example',90],['business','Local shop',90]];
+ await db.importPack(pack,async()=>false);
+ assert.equal(db.list().length,0);
+ await db.teach('name','Corrected',10,yes);
+ await db.importPack(pack,yes);
+ assert.equal(db.find('name')?.value,'Corrected');
+ assert.equal((await lessons(dir,key)).find('business')?.source,'pack');
+ await assert.rejects(db.importPack([['another','valid',1],['bad','password sample',1]],yes));
+ assert.equal(db.list().length,2);
+});

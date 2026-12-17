@@ -61,3 +61,36 @@ jobs:
           name: aurex-private-windows
           path: dist/private/
           if-no-files-found: error
+  camera:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build local camera helper and exercise models without photos
+        shell: pwsh
+        run: |
+          python -m pip install numpy==1.26.4 opencv-python==4.11.0.86 pyinstaller==6.14.2
+          if ($LASTEXITCODE) { throw 'Camera dependencies unavailable' }
+          $ref='48b10fa505aeb51fbd127fc60a5c660040e823b7'
+          $base="https://media.githubusercontent.com/media/opencv/opencv_zoo/$ref/models"
+          $raw="https://raw.githubusercontent.com/opencv/opencv_zoo/$ref/models"
+          Invoke-WebRequest "$base/face_detection_yunet/face_detection_yunet_2023mar.onnx" -OutFile detector.onnx
+          Invoke-WebRequest "$base/face_recognition_sface/face_recognition_sface_2021dec_int8.onnx" -OutFile recognizer.onnx
+          if ((Get-FileHash detector.onnx).Hash -ne '8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4') { throw 'Detector mismatch' }
+          if ((Get-FileHash recognizer.onnx).Hash -ne '2b0e941e6f16cc048c20aee0c8e31f569118f65d702914540f7bfdc14048d78a') { throw 'Recognizer mismatch' }
+          python -m PyInstaller --clean --onedir --name AurexCamera --add-data "detector.onnx:." --add-data "recognizer.onnx:." tools/private/owner_camera.py
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          Invoke-WebRequest "$raw/face_detection_yunet/LICENSE" -OutFile dist/AurexCamera/YuNet-LICENSE.txt
+          Invoke-WebRequest "$raw/face_recognition_sface/LICENSE" -OutFile dist/AurexCamera/SFace-LICENSE.txt
+          python -c "import pathlib,sys; p=pathlib.Path('dist/AurexCamera'); (p/'Python-LICENSE.txt').write_bytes((pathlib.Path(sys.base_prefix)/'LICENSE.txt').read_bytes()); [(p/(f.parent.name+'-'+f.name)).write_bytes(f.read_bytes()) for f in pathlib.Path(sys.prefix,'Lib','site-packages').glob('*.dist-info/LICENSE*') if f.is_file()]"
+          if ($LASTEXITCODE) { throw 'License copy failed' }
+          & .\dist\AurexCamera\AurexCamera.exe --test
+          if ($LASTEXITCODE) { throw 'Camera checks failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aurex-offline-camera
+          path: dist/AurexCamera/
+          if-no-files-found: error
