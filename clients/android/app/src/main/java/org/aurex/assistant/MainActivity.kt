@@ -17,8 +17,9 @@ import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     private var web:Workspace?=null
-    private enum class Mode { HOME, COMPANION, JARVIS }
+    private enum class Mode { HOME, COMPANION, JARVIS, PHONE }
     private var selected=Mode.HOME
+    private lateinit var phone:PhonePanel
     private lateinit var jarvis:OpenJarvisPanel
     private var pendingMedia:android.webkit.PermissionRequest?=null
     private var permissionInFlight=false
@@ -88,7 +89,7 @@ class MainActivity : Activity() {
     private var generation = 0
     private lateinit var speech:Speech
     override fun onPause(){speech.stop();super.onPause()}
-    override fun onDestroy(){jarvis.clearSession();releaseWeb();idle.removeCallbacks(expire);generation++;speech.close();super.onDestroy()}
+    override fun onDestroy(){phone.clearSession();jarvis.clearSession();releaseWeb();idle.removeCallbacks(expire);generation++;speech.close();super.onDestroy()}
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -202,11 +203,18 @@ class MainActivity : Activity() {
                 setPadding(0,48,0,16)
             })
             addView(TextView(this@MainActivity).apply {
-                text="Use your owner token for the full workspace or a one-hour token in Companion mode."
+                text="Choose On this phone for offline chat. No PC or account required."
                 gravity=android.view.Gravity.CENTER
                 setTextColor(android.graphics.Color.rgb(160,175,200))
                 setPadding(0,0,0,48)
             })
+            addView(Button(this@MainActivity).apply {
+                text="On this phone"
+                isAllCaps=false
+                setTextColor(android.graphics.Color.rgb(6,9,20))
+                backgroundTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(145,237,248))
+                setOnClickListener { selected=Mode.PHONE; unlock.performClick() }
+            },LinearLayout.LayoutParams(-1,-2))
             addView(unlock,LinearLayout.LayoutParams(-1,-2))
             addView(alternate,LinearLayout.LayoutParams(-1,-2))
             addView(Button(this@MainActivity).apply {
@@ -216,14 +224,18 @@ class MainActivity : Activity() {
             },LinearLayout.LayoutParams(-1,-2))
         }
         val nativePanel=ScrollView(this).apply { addView(box) }
-        root.addView(gate)
+        val gateScroll=ScrollView(this).apply { isFillViewport=true; addView(gate) }
+        root.addView(gateScroll)
         root.addView(nativePanel)
         jarvis=OpenJarvisPanel(this) { lockScreen() }
         root.addView(jarvis)
+        phone=PhonePanel(this) { lockScreen() }
+        root.addView(phone)
         showWorkspace={
             unlocked=true
-            gate.visibility=View.GONE
-            if(selected==Mode.JARVIS)jarvis.visibility=View.VISIBLE
+            gateScroll.visibility=View.GONE
+            if(selected==Mode.PHONE)phone.open()
+            else if(selected==Mode.JARVIS)jarvis.visibility=View.VISIBLE
             else if(selected==Mode.COMPANION)nativePanel.visibility=View.VISIBLE
             else {
                 val page=Workspace(this,::requestMedia,{if(pendingMedia===it)pendingMedia=null})
@@ -244,9 +256,10 @@ class MainActivity : Activity() {
             message.text.clear()
             result.text=""
             host.setText("https://aurex-assistant.onrender.com")
+            phone.clearSession()
             jarvis.clearSession()
             nativePanel.visibility=View.GONE
-            gate.visibility=View.VISIBLE
+            gateScroll.visibility=View.VISIBLE
         }
         unlock.setOnClickListener {
             val mode=selected
