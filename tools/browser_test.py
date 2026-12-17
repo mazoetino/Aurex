@@ -202,11 +202,11 @@ with sync_playwright() as p:
   page.wait_for_selector('#capabilityResult article:has-text("Offline recognition")')
   page.click('#checkMic')
   page.evaluate("listener.onresult({results:[[{transcript:'Good morning.'}]]})")
-  page.wait_for_selector('#checkResult:has-text("Test phrase recognized")')
+  page.wait_for_selector('#checkResult:has-text("Speech detected")')
   assert page.input_value('#message')==''
   page.click('#checkMic')
-  page.evaluate("listener.onresult({results:[[{transcript:'unrelated phrase'}]]})")
-  page.wait_for_selector('#checkResult:has-text("did not match")')
+  page.evaluate("listener.onresult({results:[[{transcript:'  '}]]})")
+  page.wait_for_selector('#checkResult:has-text("No speech detected")')
   assert page.input_value('#message')==''
   page.click('#diagnostics summary')
   page.click('#listen')

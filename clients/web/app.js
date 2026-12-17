@@ -477,12 +477,12 @@ async function startListening(wake,testing=false){
    if(wake&&!/^aurex(?:[,.!? ]|$)/i.test(input))return;
    const phrase=wake?input.replace(/^aurex[,.!? ]*/i,''):input;
    endVoice();
-   if(!phrase){hearing.textContent='No request detected.';return}
    if(testing){
     checkingMic=false;
     el('checkResult').textContent=Boolean(phrase.trim())?'Speech detected.':'No speech detected.';
     return;
    }
+   if(!phrase){hearing.textContent='No request detected.';return}
    if(live.open&&liveActive){liveTurn(phrase);return}
    hear(phrase);
   };
