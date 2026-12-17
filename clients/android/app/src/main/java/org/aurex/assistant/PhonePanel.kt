@@ -135,7 +135,7 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
             busy -> "Working…"
             ready -> "Ready for offline chat"
             partial.length() > 0 -> "${meter.progress} of about 547 MB saved. Resume over Wi-Fi."
-            else -> "Download once" from Hugging Face. Use Wi-Fi and keep this screen open."
+            else -> "Download once from Hugging Face. Use Wi-Fi and keep this screen open."
         }
     }
 
