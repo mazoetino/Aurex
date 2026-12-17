@@ -90,7 +90,7 @@ body.listening:after{content:"● Microphone on";position:fixed;left:12px;top:12
 #toolsMenu{display:none}
 @media(max-width:760px){
  #toolsMenu{display:block;background:transparent;width:100%;font-size:14px;border:0;color:var(--aqua);min-height:36px;padding:6px}
- #toolsMenu:after{content:" ＋"}#toolsMenu[aria-expanded=true]:after{content:" −"}
+ #toolsMenu:after{content:" +"}#toolsMenu[aria-expanded=true]:after{content:" −"}
  #toolsMenu[aria-expanded=false]+#toolbox{display:none}
  #toolbox{width:100%}
  .voice{display:grid;grid-template-columns:1fr 1fr;text-align:center;font-size:14px}
@@ -99,7 +99,7 @@ body.listening:after{content:"● Microphone on";position:fixed;left:12px;top:12
  #quick{gap:4px}
  #quick button{min-height:38px}
 }
-#listen{background:#9feaff;color:#071624;font-weight:650;min-height:46px;padding-inline:1.3rem}
+#listen{background:#9feaff;color:#071624;font-weight:650;min-height:48px;padding-inline:1.3rem}
 #openLive{background:linear-gradient(120deg,#96efff,#c1adff);color:#081022;font-weight:bold}
 #live{width:min(580px,94vw);max-height:93dvh;box-sizing:border-box;background:radial-gradient(ellipse at top,#112c49,#060916 65%);color:#f0f7ff;border:1px solid #415070;border-radius:30px;padding:26px;text-align:center}
 #live::backdrop{background:#010513eb}
@@ -112,3 +112,50 @@ body.listening:after{content:"● Microphone on";position:fixed;left:12px;top:12
 #liveStage .aurex-orb{width:min(24vh,48vw)}
 #liveFrame{width:100%;max-height:32vh;object-fit:contain}#live label{display:block;margin:12px auto}#live nav{margin-top:14px}#reviewFrame{background:#111b33;padding:12px;border-radius:16px}
 #remaining,#liveRemaining{display:block;color:#9fd8eb;font-size:.82rem;margin:6px 0}#remaining[hidden],#liveRemaining[hidden]{display:none}
+
+
+/* Keep composing and voice controls reachable on compact screens. */
+::placeholder{color:#a6b6cf;opacity:1}
+#send{gap:8px;padding:8px}
+#send textarea{flex:1 1 0;width:0;padding:6px 8px;line-height:1.45;min-height:60px;resize:none}
+#send button{flex:none;min-height:48px}
+#talk .voice{order:5;margin:0;display:flex;flex-wrap:wrap;gap:8px}
+#talk .voice>button,#quick button,#toolsMenu,summary,#lock,#thread{min-height:48px}
+#quick{order:7;margin-top:6px}
+#hearing{order:6;margin:8px 0}
+.voicePreferences{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.voicePreferences label{display:flex;align-items:center;min-height:48px}
+#talk details{margin-top:12px}
+#talk:has(#history article) .hero .aurex-orb{display:none}
+#talk:has(#history article) #welcome,#talk:has(#history article) #brief{display:none}
+#history{overscroll-behavior:contain}
+#toolsMenu[aria-expanded=true]{border:1px solid var(--line)}
+@media(max-width:760px){
+ main{padding-inline:clamp(12px,4vw,24px)}
+ header{height:60px;gap:8px}
+ header img{width:32px;height:32px}
+ header strong{letter-spacing:.18em}
+ #secure{font-size:13px}
+ #lock{font-size:13px}
+ aside{padding-top:8px;gap:0}
+ aside nav{margin:0;gap:6px}
+ aside nav button{padding:9px 6px;min-height:48px}
+ #toolsMenu{margin:0}
+ #talk,#work{padding:6px 0 24px}
+ .hero .aurex-orb{width:clamp(82px,14svh,132px);margin:0 auto}
+ .hero h1{font-size:clamp(20px,5.4vw,25px);line-height:1.22}
+ #brief{margin:4px 0 8px}
+ #thread{margin:2px 0 6px;padding:8px}
+ #send{margin:4px 0 10px}
+ #send button{padding:10px 13px}
+ #talk .voice{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #talk .voice button{font-size:14px;line-height:1.22;padding:6px 4px;border-radius:14px}
+ #quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #quick button{font-size:14px;line-height:1.2;padding:6px;border-radius:14px}
+ #hearing{font-size:14px}
+ #status:not(:empty){width:max-content;max-width:92vw;overflow-wrap:anywhere;pointer-events:none}
+}
+@media(max-height:540px){
+ #talk .hero .aurex-orb,.art{display:none}
+ #login{padding-top:12px}
+}

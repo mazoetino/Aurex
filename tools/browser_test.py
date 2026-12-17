@@ -19,6 +19,20 @@ with sync_playwright() as p:
   page.click('#login button')
   page.wait_for_selector('#brief:not(:empty)')
   assert page.is_checked('#aloud')
+  assert page.locator('#message').evaluate('e=>e.scrollHeight<=e.clientHeight+1')
+  if width==390:
+   for w,h in [(320,640),(360,800),(412,915),(740,360),(390,800)]:
+    page.set_viewport_size(dict(width=w,height=h))
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),w
+    assert page.locator('#send button').evaluate('e=>e.offsetHeight>=48')
+    assert page.locator('#listen').evaluate('e=>e.offsetHeight>=48')
+   page.fill('#message','line one\nline two\nline three')
+   assert page.locator('#message').evaluate('e=>e.scrollHeight<=e.clientHeight+1')
+   page.fill('#message','')
+   page.click('#toolsMenu')
+   page.keyboard.press('Escape')
+   assert page.get_attribute('#toolsMenu','aria-expanded')=='false'
+  page.click('#voiceOptions summary')
   page.uncheck('#aloud')
   page.on('response',lambda r: print('playback status',r.status) if r.url.endswith('/playback') else None)
   page.screenshot(path=f'preview/desk-{width}.png',full_page=True)
@@ -114,6 +128,10 @@ with sync_playwright() as p:
   page.click('#list article:has-text("Review patterns and outcomes") button')
   page.wait_for_selector('#list article:has-text("cancelled"):has-text("Review patterns and outcomes")')
   page.click('#chat')
+  if width==390:
+   assert page.get_attribute('#toolsMenu','aria-expanded')=='false'
+   page.click('#toolsMenu')
+   page.click('#memory summary')
   for row in evidence:
    memory('forget',dict(id=row['id'],revision=row['revision']))
   page.click('#review')
@@ -184,11 +202,11 @@ with sync_playwright() as p:
   page.wait_for_selector('#capabilityResult article:has-text("Offline recognition")')
   page.click('#checkMic')
   page.evaluate("listener.onresult({results:[[{transcript:'Good morning.'}]]})")
-  page.wait_for_selector('#checkResult:has-text("Test phrase recognized")')
+  page.wait_for_selector('#checkResult:has-text("Speech detected")')
   assert page.input_value('#message')==''
   page.click('#checkMic')
-  page.evaluate("listener.onresult({results:[[{transcript:'unrelated phrase'}]]})")
-  page.wait_for_selector('#checkResult:has-text("did not match")')
+  page.evaluate("listener.onresult({results:[[{transcript:'  '}]]})")
+  page.wait_for_selector('#checkResult:has-text("No speech detected")')
   assert page.input_value('#message')==''
   page.click('#diagnostics summary')
   page.click('#listen')
@@ -232,7 +250,7 @@ with sync_playwright() as p:
   page.wait_for_selector('#liveState:has-text("mic on for")',timeout=30000)
   assert page.evaluate("spokenTexts.includes('I can calculate a margin, list your tasks or save a note.')")
   page.wait_for_selector('#liveState:text-is("Listening")',timeout=30000)
-  assert page.evaluate("spokenTexts.at(-1).startsWith('Try')")
+  assert page.evaluate("spokenTexts.at(-1)==='I can calculate a margin, list your tasks or save a note.'")
   sample=dict(topic='orchard',category='personal',content='Blue pears',provenance='assumption',days=1,consent=True)
   entry=memory('save',sample)['entry']
   def ref(entry):
@@ -284,7 +302,7 @@ with sync_playwright() as p:
   page.click('#listen')
   page.wait_for_selector('#hearing:has-text("unavailable")')
   assert not page.evaluate('window.unsafe')
-  page.click('#talk summary')
+  page.click('#voiceMessage summary')
   page.click('#record')
   page.wait_for_selector('#record:has-text("Stop recording")')
   page.wait_for_timeout(500)

@@ -1,19 +1,22 @@
 plugins {
+    id("com.chaquo.python") version "16.1.0"
     id("com.android.application") version "8.7.3"
     id("org.jetbrains.kotlin.android") version "2.0.21"
 }
+chaquopy { defaultConfig { version = "3.12" } }
 android {
     namespace = "org.aurex.assistant"
     compileSdk = 35
     defaultConfig {
         applicationId = "org.aurex.assistant"
         minSdk = 26
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 11
+        versionName = "0.5.1"
     }
     buildTypes {
-        getByName("debug") { applicationIdSuffix = ".preview" }
+        getByName("debug") { applicationIdSuffix = ".phonepreview.v051"; resValue("string", "app_name", "AUREX Phone 0.5.1") }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -29,3 +32,7 @@ val workspaceAssets = tasks.register<Sync>("workspaceAssets") {
 }
 android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/workspaceAssets"))
 tasks.named("preBuild").configure { dependsOn(workspaceAssets) }
+
+dependencies {
+    implementation("com.google.mediapipe:tasks-genai:0.10.24")
+}

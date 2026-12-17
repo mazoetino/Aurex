@@ -5,17 +5,17 @@
 <header><img src="/icon.svg" width="44" alt=""><strong>AUREX</strong><span id="secure">Private access</span><button id="lock">Lock workspace</button></header>
 <form id="login">
 <div class="art"><canvas width="700" height="700" aria-hidden="true"></canvas></div>
-<div class="gate"><small>OWNER ACCESS</small><h1>Welcome back.</h1><p>Unlock your personal workspace.</p>
+<div class="gate"><small>OWNER ACCESS</small><h1>Welcome back.</h1>
 <label for="token">Owner token</label>
-<input id="token" placeholder="Enter your owner token" type="password" required minlength="32" autocomplete="off" aria-label="Owner token"><button>Unlock workspace <span>→</span></button>
-<details><summary>Where is my token?</summary><p>Open the AUREX service in your Render dashboard. Under Environment, copy AUREX_TOKEN. Keep it private.</p></details></div></form>
+<input id="token" placeholder="Owner token" type="password" required minlength="32" autocomplete="off" aria-label="Owner token"><button>Unlock workspace <span>→</span></button>
+</div></form>
 <p role="status" id="status"></p>
 <section hidden id="desk">
 <aside><small>WORKSPACE</small>
 <nav><button id="chat">Conversations</button><button id="jobs">Tasks</button></nav>
-<button id="toolsMenu" aria-expanded="false">Workspace tools</button><section id="toolbox"><small>TOOLS</small><details id="vision">
+<button id="toolsMenu" aria-controls="toolbox" aria-expanded="false">Workspace tools</button><section id="toolbox"><small>TOOLS</small><details id="vision">
 <summary>Scan a product</summary>
-<p>Use a live camera preview to check a barcode on this device. AUREX closes the camera after one scan or 30 seconds. No photos are saved or uploaded.</p>
+<p>AUREX closes the camera after one scan or 30 seconds. No photos are saved or uploaded.</p>
 <button id="camera">Open camera</button>
 <button id="scan" hidden>Read barcode</button>
 <button id="closeCamera" hidden>Close camera</button>
@@ -24,9 +24,9 @@
 </details>
 <details id="memory">
 <summary>My memory</summary>
-<p>Choose what AUREX remembers. Keep secrets and sensitive details out. Working memory lasts one day.</p>
+<p>Working memory lasts one day.</p>
 <form id="findMemory"><label>Search your entries<input id="query" maxlength="160"></label><button>Search</button></form>
-<section id="archive"><h3>Encrypted backup</h3><p>Use a unique password from your password manager. Keep it separate from the file. AUREX cannot recover a lost password.</p>
+<section id="archive"><h3>Encrypted backup</h3><p>AUREX cannot recover a lost password.</p>
 <label>Backup password<input id="archiveKey" autocomplete="new-password" type="password" minlength="16" maxlength="256"></label>
 <button id="encrypt">Download encrypted backup</button>
 <label>Open a backup<input type="file" id="archiveFile" accept=".aurex"></label><button id="decrypt">Preview locally</button>
@@ -50,7 +50,7 @@
 <button id="contain">Pause jobs and disconnect companions</button>
 <p id="containResult" role="status"></p>
 <form id="businessReview"><h3>Business security check</h3>
-<p>Enter totals from one business for the last hour. Manual review only. No live connection or automatic changes.</p>
+<p>Hourly totals. Manual review only. No live connection or automatic changes.</p>
 <label>Access denials<input id="businessDenied" type="number" required min="0" max="1000000"></label>
 <label>Permission changes<input id="businessChanges" type="number" required min="0" max="1000000"></label>
 <label>Failed backups<input id="businessBackups" type="number" required min="0" max="1000000"></label>
@@ -74,30 +74,34 @@
 <article id="adviceAnswer" aria-live="polite" hidden></article>
 </div></details>
 <details id="diagnostics"><summary>Device check</summary>
-<p>Check this browser before using voice. No audio or transcript is saved during the test.</p>
+<p>No audio or transcript is saved during the test.</p>
 <button id="checkLocal">Check capabilities</button>
 <div id="capabilityResult" role="status"></div>
 <button id="checkSpeaker">Play test phrase</button>
 <button id="checkMic">Test microphone</button>
 <button id="stopCheck">Stop test</button>
-<p id="checkResult" role="status">Use the microphone test and say “good morning”.</p>
+<p id="checkResult" role="status"></p>
 </details>
 <details><summary>Settings</summary><p id="mode"></p><label><input type="checkbox" id="localChat">Use installed browser AI</label><p>Free-form replies stay on this device. Commands still use your workspace. Requires an installed browser model.</p><label>Speech speed<select id="pace"><option value="0.85">Relaxed</option><option value="0.96" selected>Warm</option><option value="1.2">Brisk</option></select></label><p>Locks after five minutes of inactivity.</p></details></section></aside>
 <section id="talk">
 <div class="hero"><div class="aurex-orb" aria-hidden="true"><canvas width="500" height="500"></canvas></div><small id="activity">STANDBY</small><h1 id="welcome">How can I help?</h1><p id="brief"></p><button id="guardianAlert" role="button" aria-live="polite" hidden></button><button id="insight" hidden></button></div>
 <select id="thread" aria-label="Conversation"><option value="">New conversation</option></select>
-<nav id="quick"><button id="recall" data-command="Recall ">Recall</button><button data-command="/help">Help</button><button data-command="/note ">Save a note</button><button data-command="/notes">My notes</button><button data-command="/margin 80 100">Margin</button><button data-command="/tasks">Task counts</button></nav>
+<nav id="quick"><button id="recall" data-command="Recall ">Recall</button><button data-command="/note ">Save a note</button><button data-command="/notes">My notes</button><button data-command="/margin 80 100">Margin</button><button data-command="/tasks">Task counts</button></nav>
 <div id="history"  aria-live="polite"></div>
-<div class="voice"><button id="openLive">Live</button><button id="listen">Tap to talk</button><button id="wake">Listen for “AUREX”</button> <label><input checked id="aloud" type="checkbox"> Speak replies · Piper</label> <button id="mute">Stop speech</button></div>
-<p id="hearing" role="status">Tap to talk. AUREX generates speech on its server. Try “What time is it?” or “Calculate six times seven”. Review drafts before sending. Recall searches your workspace.</p>
-<small id="remaining" hidden></small><small id="cloudNotice" hidden>Gemini · Groq fallback — current message only. Passwords are not filtered. Keep them out of chat.</small><form id="send"><textarea rows="1" id="message" placeholder="Ask AUREX…" required maxlength="4000" aria-label="Message"></textarea><button>Send</button></form>
-<button id="read" hidden>Read last reply</button> <button id="quiet" hidden>Stop playback</button><details><summary>Voice message</summary><p>Recording stays on this device until you choose Process audio. When enabled, the server uses local speech and reasoning models. Playback is synthetic. Voice messages are separate from chat history.</p>
+<div class="voice"><button id="openLive">Live</button><button id="listen">Speak</button><button id="mute">Stop speech</button></div>
+<details id="voiceOptions"><summary>Voice settings</summary><div class="voicePreferences">
+<label><input checked id="aloud" type="checkbox">Speak replies with Piper</label>
+<button id="wake">Listen for “AUREX”</button></div>
+<p>Wake mode listens for up to two minutes.</p></details>
+<p id="hearing" role="status">Speech uses the AUREX server.</p>
+<small id="remaining" hidden></small><small id="cloudNotice" hidden>Gemini · Groq fallback — current message only. Passwords are not filtered. Keep them out of chat.</small><form id="send"><textarea rows="2" id="message" placeholder="Ask AUREX…" required maxlength="4000" aria-label="Message"></textarea><button>Send</button></form>
+<button id="read" hidden>Read last reply</button> <button id="quiet" hidden>Stop playback</button><details id="voiceMessage"><summary>Voice message</summary><p>Recording stays on this device until you choose Process audio. When enabled, the server uses local speech and reasoning models. Playback is synthetic. Voice messages are separate from chat history.</p>
 <button id="record">Record voice</button><p id="recording"></p>
 <input id="clip" type="file" accept="audio/webm,audio/wav,audio/mpeg,audio/mp4" capture>
 <p id="voiceStatus"></p><button id="speak">Process audio</button><p id="spoken"></p><audio controls id="player"></audio></details>
 </section>
 <section hidden id="work"><h1>Your tasks</h1><p><span id="workerStatus">Tasks are saved to your workspace.</span> Scheduled work may run late while the service sleeps.</p>
-<details id="research"><summary>Research Zimbabwe markets</summary><p>Compare consecutive years of World Bank data and get a business check to try. Gaps and older figures are flagged. Only a fixed public indicator request leaves AUREX. One report per topic per day. Results appear in Tasks.</p><form id="studyForm"><label>Topic<select id="study"><option value="connectivity">Internet access</option><option value="inflation">Consumer inflation</option><option value="growth">Economic growth</option></select></label><label>Start after (optional)<input type="datetime-local" id="studyTime"></label><button>Queue research</button></form></details>
+<details id="research"><summary>Research Zimbabwe markets</summary><p>Yearly World Bank comparisons. Gaps and older figures are flagged. Only a fixed public indicator request leaves AUREX. One report per topic per day. Results appear in Tasks.</p><form id="studyForm"><label>Topic<select id="study"><option value="connectivity">Internet access</option><option value="inflation">Consumer inflation</option><option value="growth">Economic growth</option></select></label><label>Start after (optional)<input type="datetime-local" id="studyTime"></label><button>Queue research</button></form></details>
 <form id="enqueue"><input id="title" placeholder="Task title" required maxlength="200" aria-label="Task title"><select id="agent" aria-label="Specialist"><option value="auto">Automatic routing</option></select>
 <label>Priority<select id="priority"><option value="normal">Normal</option><option value="high">High</option><option value="low">Low</option></select></label>
 <label>Start after<select id="prerequisite"><option value="">No prerequisite</option></select></label>
@@ -108,8 +112,8 @@
 <video id="selfView" muted autoplay playsinline hidden></video>
 <small id="liveRemaining" hidden></small><small id="liveState" role="status">Ready</small>
 <h2 id="liveWords"></h2>
-<p id="liveInfo">Start to speak hands-free. Gemini or Groq receives your question and up to three recent AI exchanges. AUREX generates speech. Passwords are not filtered. Keep them out of dictation. Only a photo you approve leaves the device.</p>
-<label><input type="checkbox" id="readMemory"> Read saved memories aloud this call. Try “Recall my priorities”, then “When was that saved?”</label>
+<p id="liveInfo">Gemini or Groq receives your question and up to three recent AI exchanges. AUREX generates speech. Passwords are not filtered. Only a photo you approve leaves the device.</p>
+<label><input type="checkbox" id="readMemory"> Read saved memories aloud this call.</label>
 <label><input type="checkbox" id="handsFree"> During replies, say “AUREX stop” to speak, “AUREX pause” to mute the mic or “AUREX end call” to leave.</label>
 <button id="captureFrame" hidden>Review a photo</button>
 <section id="reviewFrame" hidden><canvas id="liveFrame"></canvas>
