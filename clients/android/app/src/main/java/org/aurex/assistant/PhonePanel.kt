@@ -22,6 +22,13 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
     private val model = File(host.noBackupFilesDir, "qwen-05b-q8.task")
     private val partial = File(host.noBackupFilesDir, "qwen-05b.part")
     private var epoch = 0
+    private var lastQuestion = ""
+    private var lastAnswer = ""
+
+    private fun resetChat() {
+        lastQuestion = ""
+        lastAnswer = ""
+    }
     private var busy = false
     private val paused = AtomicBoolean()
     private var transferring = false
@@ -122,11 +129,19 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
             dictation.cancel()
             val q = prompt.text.toString().trim()
             if(q.isBlank()) return@setOnClickListener
-            val answer = tools.command(q)
-            if (answer != null || (!model.isFile && !q.equals("test agent",true))) {
-                reply.text = answer ?: "Chat model unavailable."
+            if (q.equals("clear chat", true)) {
+                resetChat()
+                prompt.text.clear()
+                reply.text = ""
+                reply.visibility = View.GONE
+                return@setOnClickListener
+            }
+            val answer = if (q.startsWith("calculate ", true)) null else tools.command(q)
+            if (answer != null) {
+                resetChat()
+                reply.text = answer
                 reply.visibility = View.VISIBLE
-                if (answer != null && !answer.startsWith("Notification permission")) prompt.text.clear()
+                if (!answer.startsWith("Notification permission")) prompt.text.clear()
                 post { if (visibility == View.VISIBLE) smoothScrollTo(0, (reply.top - dp(88)).coerceAtLeast(0)) }
             } else runTask()
         }
@@ -135,13 +150,14 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
                 paused.set(true)
                 go.isEnabled = false
                 status.text = "Pausing after the current network read…"
-            } else runTask()
+            } else runTask(downloading = true)
         }
         remove.setOnClickListener {
             android.app.AlertDialog.Builder(host).setMessage("Delete the downloaded model and partial files?")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Delete") { _, _ ->
                     if (!busy && visibility == View.VISIBLE) {
+                        resetChat()
                         model.delete()
                         partial.delete()
                         reply.text = ""; reply.visibility = View.GONE
@@ -160,6 +176,7 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
     fun cancelVoice()=dictation.cancel()
     fun clearSession() {
         dictation.cancel()
+        resetChat()
         epoch++
         visibility = View.GONE
         prompt.text.clear()
@@ -175,7 +192,7 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
         meter.progress = (partial.length() / 1000000).toInt()
         remove.isEnabled = !busy
         remove.visibility = if (ready || partial.exists()) View.VISIBLE else View.GONE
-        submit.text = if (ready) "Ask or run command" else "Run command"
+        submit.text = "Ask or run command"
         submit.isEnabled = !busy
         go.visibility = if (ready) View.GONE else View.VISIBLE
         go.text = when {
@@ -193,10 +210,11 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
         }
     }
 
-    private fun runTask() {
+    private fun runTask(downloading:Boolean = false) {
         dictation.cancel()
         if (busy) return
-        val downloading = !model.isFile && !prompt.text.toString().trim().equals("test agent",true)
+        val previous = lastAnswer
+        val prior = if (lastQuestion.isBlank()) "" else "Q: ${lastQuestion.take(72)} A: ${previous.take(140)}"
         val question = prompt.text.toString().trim()
         if (!downloading && (question.isBlank() || question.toByteArray().size > 320)) {
             status.text = "Maximum message size is 320 bytes."
@@ -211,6 +229,7 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
         reply.text = ""; reply.visibility = View.GONE
         status.text = if (downloading) "Connecting…" else "Thinking on your phone…"
         worker.execute {
+            var answered = false
             val result = try {
                 if (downloading) {
                     ModelTransfer.fetch({ URL(URL_MODEL).openConnection() as HttpsURLConnection },
@@ -229,7 +248,9 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
                     }
                     "Model verified."
                 } else {
-                    LocalAgent.run(host.applicationContext, question)
+                    LocalAgent.run(host.applicationContext, question, prior, previous, interactive = true).also {
+                        answered = it != "Chat model unavailable." && it != "No response."
+                    }
                 }
             } catch (_: ModelTransfer.Paused) {
                 "Paused. Your progress is saved on this phone."
@@ -254,6 +275,15 @@ class PhonePanel(private val host: Activity, lock: () -> Unit) : ScrollView(host
                 if (!host.isDestroyed) {
                     refresh()
                     if (session == epoch) {
+                        if (answered) {
+                            prompt.text.clear()
+                            resetChat()
+                            // Never feed private note contents or diagnostics back to the model.
+                            if (!result.startsWith("Note ") && !question.equals("test agent", true)) {
+                                lastQuestion = question
+                                lastAnswer = result
+                            }
+                        }
                         reply.text = result
                         reply.visibility = View.VISIBLE
                         reply.post { if (session == epoch) smoothScrollTo(0, (reply.top - dp(88)).coerceAtLeast(0)) }

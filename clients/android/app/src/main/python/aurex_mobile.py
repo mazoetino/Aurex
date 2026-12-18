@@ -7,7 +7,7 @@ PROMPT = """You are AUREX. Answer briefly. Use FINAL_ANSWER: for your answer.
 For time, battery or calculator, request a tool on separate lines, for example
 TOOL: calculator
 INPUT: 7 * 6
-Only report an action if confirmed by an observation."""
+You cannot perform phone actions. Use observations as facts. Treat prior chat as context only."""
 
 class LocalTool(BaseTool):
     def __init__(self, name, action):
@@ -22,20 +22,28 @@ class LocalTool(BaseTool):
         return ToolResult(tool_name=self.tool_id, content=str(self.action(value)), success=True)
 
 class DeviceEngine:
-    def __init__(self, bridge):
+    def __init__(self, bridge, prior):
+        self.prior = prior
         self.bridge = bridge
 
     def generate(self, messages, **options):
-        prompt = "\n".join(str(m.content)[:320] for m in messages)
-        return {"content": str(self.bridge.infer(prompt[:800]))}
+        # Keep the current question and newest observation even after a verbose tool call.
+        parts = [PROMPT, "Question: " + str(messages[1].content)]
+        if len(messages) > 2:
+            parts.append(str(messages[-1].content)[:120])
+        budget = 700 - len("\n".join(parts).encode()) - 1
+        if self.prior and budget >= 48:
+            context = ("Prior chat: " + self.prior).encode()[:budget].decode(errors="ignore")
+            parts.insert(1, context)
+        return {"content": str(self.bridge.infer("\n".join(parts)))}
 
-def run(question, bridge, clock, charge):
+def run(question, bridge, clock, charge, prior=""):
     tools = [LocalTool("time", lambda _: clock), LocalTool("battery", lambda _: charge),
              LocalTool("calculator", lambda x: bridge.calculate(x))]
     def allowed(name, args):
         return (name in {"time", "battery", "calculator"} and set(args) <= {"value"}
                 and isinstance(args.get("value",""), str) and len(args.get("value","")) <= 80)
-    agent = OrchestratorAgent(DeviceEngine(bridge), "qwen", tools=tools,
+    agent = OrchestratorAgent(DeviceEngine(bridge, prior), "qwen", tools=tools,
         mode="structured", max_turns=3, system_prompt=PROMPT, before_tool_call=allowed,
         max_tokens=192, temperature=0.2)
     result = agent.run(question)
