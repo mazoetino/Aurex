@@ -10,6 +10,7 @@ android {
     defaultConfig {
         applicationId = "org.aurex.assistant"
         minSdk = 26
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         targetSdk = 35
         versionCode = 12
@@ -34,5 +35,7 @@ android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("ge
 tasks.named("preBuild").configure { dependsOn(workspaceAssets) }
 
 dependencies {
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
     implementation("com.google.mediapipe:tasks-genai:0.10.24")
 }
