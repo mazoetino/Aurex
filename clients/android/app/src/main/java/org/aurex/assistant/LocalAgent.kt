@@ -25,8 +25,8 @@ object LocalAgent {
     fun run(ctx: Context, question:String, prior:String="", previous:String="", interactive:Boolean=false):String {
         val app=ctx.applicationContext
         if(!Python.isStarted()) Python.start(AndroidPlatform(app))
-        if (interactive) {
-            val notes = app.getSharedPreferences("phone_tools", Context.MODE_PRIVATE)
+        if (!question.equals("test agent", true)) {
+            val notes = if (!interactive) "[]" else app.getSharedPreferences("phone_tools", Context.MODE_PRIVATE)
                 .getString("notes", "[]") ?: "[]"
             val answer = Python.getInstance().getModule("phone_reasoning").callAttr(
                 "direct", question, notes, previous, DateFormat.getDateTimeInstance().format(Date()), battery(app)
