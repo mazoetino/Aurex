@@ -31,6 +31,7 @@ def display(n):
 
 
 def arithmetic(q, previous):
+    q = re.sub(r"[?.!,]? (?:answer|reply) (?:with|in) (?:digits|numbers) only$", "", q)
     q = re.sub(r"^(?:what is|what's|how much is|calculate|total for) ", "", q)
     percent = re.fullmatch(NUMBER + r"\s*(?:%|percent) (of|off) \$?" + NUMBER, q)
     if percent:

@@ -51,3 +51,4 @@ run("é" * 160, f, "now", "70%", "old " * 100)
 assert "Observation: 70%" in f.prompts[-1] and "é" * 160 in f.prompts[-1]
 assert all(len(p.encode()) <= 700 for p in f.prompts)
 print("Offline reasoning checks passed")
+assert ask("What is 6 times 7? Answer with digits only.") == "42"

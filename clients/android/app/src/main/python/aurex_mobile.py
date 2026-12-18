@@ -28,7 +28,8 @@ class DeviceEngine:
 
     def generate(self, messages, **options):
         # Keep the current question and newest observation even after a verbose tool call.
-        parts = [PROMPT, "Question: " + str(messages[1].content)]
+        system = "You are AUREX. Answer the question briefly using relevant prior chat. Never claim phone actions." if self.prior else PROMPT
+        parts = [system, "Question: " + str(messages[1].content)]
         if len(messages) > 2:
             parts.append(str(messages[-1].content)[:120])
         budget = 700 - len("\n".join(parts).encode()) - 1
