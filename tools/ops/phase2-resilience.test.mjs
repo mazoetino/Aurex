@@ -212,3 +212,29 @@ test('rollback fences old routes without clearing completed work, sessions or qu
   assert.equal(f.tasks.size, 1);
   assert.equal(f.reservations.size, 1);
 });
+
+test('future-dated health cannot authorize routing or writes', () => {
+  const f = fixture();
+  const route = f.pick();
+  f.hosts[0].checkedAt = 1;
+  assert.equal(f.pick().id, 'secondary');
+  assert.throws(() => f.create(route, session, owner, 'future', 'Synthetic task'), /stale route/);
+  assert.equal(f.tasks.size, 0);
+});
+
+test('authority recovery preserves committed task and consumed reservation', () => {
+  const f = fixture();
+  const route = f.pick();
+  const original = f.create(route, session, owner, 'recovery', 'Synthetic task');
+  assert.equal(f.reserve(route, 'recovery-attempt', owner), true);
+  f.setAvailable(false);
+  assert.throws(() => f.create(route, session, owner, 'recovery', 'Synthetic task'), /authority unavailable/);
+  f.hosts[0].ready = false;
+  f.setAvailable(true);
+  const backup = f.pick();
+  assert.equal(backup.id, 'secondary');
+  assert.deepEqual(f.create(backup, session, owner, 'recovery', 'Synthetic task'), original);
+  assert.equal(f.reserve(backup, 'recovery-attempt', owner), false);
+  assert.equal(f.tasks.size, 1);
+  assert.equal(f.reservations.size, 1);
+});
