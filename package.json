@@ -8,6 +8,6 @@
   "scripts": {
     "dev": "npm run dev -w @aurex/api",
     "build": "npm run build -w @aurex/api",
-    "test": "node --import tsx --test apps/api/test/*.test.ts tools/dev-worker/*.test.mjs clients/windows/*.test.mjs"
+    "test": "node --import tsx --test apps/api/test/*.test.ts tools/dev-worker/*.test.mjs clients/windows/*.test.mjs tools/ops/phase2-resilience.test.mjs"
   }
 }
